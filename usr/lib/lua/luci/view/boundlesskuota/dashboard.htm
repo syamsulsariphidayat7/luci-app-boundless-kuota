@@ -22,6 +22,11 @@
 	elseif scheme and schemes[scheme] then
 		g1, g2 = schemes[scheme][1], schemes[scheme][2]
 	end
+	-- Mode Glass Hitam RGB tema Boundless: teks app ini mengikuti
+	-- warna warisan LuCI (gelap) sehingga tak terbaca di atas
+	-- kaca hitam/wallpaper - blok CSS gelap di bawah hanya
+	-- dicetak pada mode itu.
+	local bk_dark = (uci:get("boundlesstheme", "settings", "material") == "blackrgb")
 %>
 <style>
 .bk-wrap{--g1:<%=g1%>;--g2:<%=g2%>;--green:#22c55e;--cyan:#22d3ee;--amber:#d97706;width:100%;max-width:none;margin:0;font-size:14.5px;line-height:1.45}
@@ -97,6 +102,17 @@
 .bk-wrap .msg.ok{background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.5)}
 .bk-wrap .msg.err{background:rgba(239,68,68,.13);border:1px solid rgba(239,68,68,.5)}
 .bk-wrap pre.bk-log{display:none;white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;font-size:12px;background:rgba(127,127,127,.12);border-radius:10px;padding:10px}
+<% if bk_dark then %>
+/* Mode Glass Hitam RGB (tema Boundless): palet gelap kaca -
+   teks terang milik sendiri (bukan warisan), kartu kaca hitam
+   berblur supaya terpisah dari wallpaper terang. */
+.bk-wrap{color:#ececf1}
+.bk-wrap .card{background:rgba(9,9,13,.55);border-color:rgba(255,255,255,.16);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25)}
+.bk-wrap .modal{background:#161f27;color:#ececf1}
+.bk-wrap select.f,.bk-wrap input.f,.bk-wrap textarea.f{background:rgba(255,255,255,.07)}
+.bk-wrap .btn.alt{background:rgba(255,255,255,.08)}
+.bk-wrap pre.bk-log{background:rgba(255,255,255,.08)}
+<% end %>
 </style>
 
 <div class="bk-wrap" id="bkRoot">
