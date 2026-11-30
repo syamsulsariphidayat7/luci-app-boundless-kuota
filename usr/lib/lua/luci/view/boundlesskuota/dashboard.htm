@@ -66,8 +66,8 @@
 .bk-wrap .loadbar i{display:none;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,var(--green),var(--cyan))}
 .bk-wrap .loadbar.on i{display:block;animation:bkload 1.1s ease-in-out infinite}
 @keyframes bkload{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-.bk-wrap .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
-@media(max-width:640px){.bk-wrap .meta{grid-template-columns:repeat(2,1fr)}}
+.bk-wrap .meta{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+@media(max-width:640px){.bk-wrap .meta{grid-template-columns:repeat(3,1fr)}}
 .bk-wrap .meta .k{font-size:11.5px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}
 .bk-wrap .meta .v{font-size:16.5px;font-weight:700}
 .bk-wrap .lock-note{display:flex;gap:8px;align-items:flex-start;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.45);border-radius:10px;padding:9px 12px;font-size:12.5px;margin-top:14px}
@@ -429,14 +429,19 @@ function render(){
 		html += '<div class="hint">Hari ke-' + c.day_number + " dari " + c.days_total
 			+ (left >= 0 ? " · sisa " + left + " hari" : " · lewat " + (-left) + " hari")
 			+ " · mulai " + fmtDate(a.start) + " · berakhir " + fmtExpiry(c.expiry) + "</div>";
+		var buckets = (api.buckets || []).filter(function(bk){ return !bk.frozen; });
+		var bUsed = 0, bRemain = 0;
+		for (var bj = 0; bj < buckets.length; bj++) { bUsed += buckets[bj].used_bytes || 0; bRemain += buckets[bj].remaining_bytes || 0; }
 		html += '<div class="meta">';
 		var remainTxt = c.remaining_bytes == null ? "&mdash;" : gb(c.remaining_bytes, 3) + " GB";
 		var remainCls = (c.remaining_bytes != null && c.remaining_bytes < 2 * GB) ? ' style="color:var(--amber)"' : "";
-		html += '<div><div class="k">Sisa (bucket aktif)</div><div class="v"' + remainCls + ">" + remainTxt + "</div></div>";
+		html += '<div><div class="k">Terpakai Bucket</div><div class="v">' + gbb(bUsed) + "</div></div>";
+		html += '<div><div class="k">Sisa Bucket</div><div class="v">' + gbb(bRemain) + "</div></div>";
 		html += '<div><div class="k">Hari ini</div><div class="v">' + gb(c.today_bytes, 3) + " GB</div></div>";
-		html += '<div><div class="k">Terpakai</div><div class="v">' + gb(c.used_bytes, 3) + " GB</div></div>";
+		html += '<div><div class="k">Terpakai Riil</div><div class="v">' + gb(c.used_bytes, 3) + " GB</div></div>";
+		html += '<div><div class="k">Sisa Aktif</div><div class="v"' + remainCls + ">" + remainTxt + "</div></div>";
 		html += "</div>";
-		var buckets = (api.buckets || []).filter(function(bk){ return !bk.frozen; });
+		html += '<div class="hint">Bucket = potret XL saat ini (yang sudah reset tidak kelihatan); Riil = akumulasi app sepanjang periode, sadar reset. Sisa Aktif = sisa bucket yang terpakai riil.</div>';
 		if (buckets.length) {
 			html += '<div style="margin-top:14px;border-top:1px solid rgba(127,127,127,.18);padding-top:10px">';
 			html += '<div class="hint" style="margin:0 0 4px">Rincian bucket dari operator:</div>';
@@ -444,15 +449,6 @@ function render(){
 				var bk = buckets[bi];
 				html += '<div class="kv"' + (bk.active ? "" : ' style="opacity:.55"') + '><span class="k">' + esc(bk.name) + (bk.active ? "" : " · tidak terpakai") + '</span><span class="v">sisa ' + gbb(bk.remaining_bytes) + " · terpakai " + gbb(bk.used_bytes) + "</span></div>";
 			}
-			// Pisahkan dua keluarga angka: potret bucket operator
-			// saat ini vs catatan riil app sepanjang periode.
-			var bUsed = 0, bRemain = 0;
-			for (var bj = 0; bj < buckets.length; bj++) { bUsed += buckets[bj].used_bytes || 0; bRemain += buckets[bj].remaining_bytes || 0; }
-			html += '<div style="margin-top:8px;border-top:1px solid rgba(127,127,127,.18);padding-top:8px">';
-			html += '<div class="kv"><span class="k">Bucket XL saat ini</span><span class="v">terpakai ' + gbb(bUsed) + " · sisa " + gbb(bRemain) + "</span></div>";
-			html += '<div class="kv"><span class="k">Riil (akumulasi app)</span><span class="v">terpakai ' + gb(c.used_bytes, 3) + " GB · sisa aktif " + (c.remaining_bytes == null ? "&mdash;" : gb(c.remaining_bytes, 3) + " GB") + "</span></div>";
-			html += '<div class="hint">Angka bucket = potret operator saat ini (bucket yang sudah reset tidak kelihatan); angka riil = catatan app sepanjang periode, sadar reset.</div>';
-			html += "</div>";
 			html += "</div>";
 		}
 		if (h.api_active) {
