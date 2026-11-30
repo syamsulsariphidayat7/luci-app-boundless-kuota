@@ -410,23 +410,6 @@ function render(){
 		body.innerHTML = '<div class="hint">Belum ada periode. Tap <b>Mulai Periode Baru</b> untuk membuat periode pertama — tanggal mulai bisa dimundurkan, dan biaya tercatat dibaca dari riwayat XL sejak tanggal itu.</div>';
 	} else {
 		var html = "";
-		html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">';
-		html += '<div class="bigrow"><div class="big">' + rp(c.purchases_total) + ' <small>tercatat · ' + c.purchases_count + " pembelian</small></div>"
-			+ (c.unrecorded_est_cost > 0 ? '<div class="bigsep"></div><div class="big est">' + rp(c.purchases_total + c.unrecorded_est_cost) + ' <small>perkiraan total · ' + (c.purchases_count + c.unrecorded_est_buckets) + " pembelian (tertunda +" + rp(c.unrecorded_est_unit) + " \u00D7 " + c.unrecorded_est_buckets + ")</small></div>" : "")
-			+ "</div>";
-		html += '<div class="cost-line"><span class="lbl">Terpakai</span><b>' + gb(c.used_bytes, 3) + ' GB</b>' +
-			(c.price_per_gb > 0 ? '<span class="sub">harga efektif ' + rp(c.price_per_gb) + "/GB</span>" : "") + "</div></div>";
-		if (c.remaining_bytes != null) {
-			var denom = c.used_bytes + c.remaining_bytes;
-			var pct = denom > 0 ? Math.min(100, c.used_bytes / denom * 100) : 0;
-			html += '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
-			html += '<div class="hint" style="margin:0">Terpakai ' + gb(c.used_bytes, 3) + " GB dari \u00B1" + gb(denom, 3) + " GB yang tersedia (terpakai + sisa bucket aktif saat ini).</div>";
-		}
-		var left = c.days_total - c.day_number;
-		html += '<div class="hint">Hari ke-' + c.day_number + " dari " + c.days_total
-			+ (left >= 0 ? " · sisa " + left + " hari" : " · lewat " + (-left) + " hari")
-			+ " · mulai " + fmtDate(a.start) + " · berakhir " + fmtExpiry(c.expiry) + "</div>";
-		var buckets = (api.buckets || []).filter(function(bk){ return !bk.frozen; });
 		var igRemain = 0, igAcc = 0, igUnit = 0, igFound = false;
 		(api.buckets || []).forEach(function(bk){
 			if ((bk.name || "").toLowerCase().indexOf("instagram") >= 0) { igFound = true; igRemain += bk.remaining_bytes || 0; igAcc += bk.acc_bytes || 0; if ((bk.total_bytes || 0) > igUnit) igUnit = bk.total_bytes; }
@@ -434,6 +417,30 @@ function render(){
 		var igCount = 0;
 		(api.purchases || []).forEach(function(tx){ if ((tx.title || "").toLowerCase().indexOf("instagram") >= 0) igCount++; });
 		var igUsed = (igCount > 0 && igUnit > 0) ? Math.max(0, igCount * igUnit - igRemain) : igAcc;
+		var headUsed = (igFound && igUsed > 0) ? igUsed : c.used_bytes;
+		var headPpg = headUsed > 0 ? c.purchases_total / (headUsed / GB) : 0;
+		html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">';
+		html += '<div class="bigrow"><div class="big">' + rp(c.purchases_total) + ' <small>tercatat · ' + c.purchases_count + " pembelian</small></div>"
+			+ (c.unrecorded_est_cost > 0 ? '<div class="bigsep"></div><div class="big est">' + rp(c.purchases_total + c.unrecorded_est_cost) + ' <small>perkiraan total · ' + (c.purchases_count + c.unrecorded_est_buckets) + " pembelian (tertunda +" + rp(c.unrecorded_est_unit) + " \u00D7 " + c.unrecorded_est_buckets + ")</small></div>" : "")
+			+ "</div>";
+		html += '<div class="cost-line"><span class="lbl">Terpakai</span><b>' + gb(headUsed, 3) + ' GB</b>' +
+			(headPpg > 0 ? '<span class="sub">harga efektif ' + rp(headPpg) + "/GB</span>" : "") + "</div></div>";
+		if (igFound) {
+			var denom = igUsed + igRemain;
+			var pct = denom > 0 ? Math.min(100, igUsed / denom * 100) : 0;
+			html += '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+			html += '<div class="hint" style="margin:0">Terpakai IG ' + gb(igUsed, 3) + " GB dari " + gb(denom, 3) + " GB kuota IG yang dibeli periode ini.</div>";
+		} else if (c.remaining_bytes != null) {
+			var denom2 = c.used_bytes + c.remaining_bytes;
+			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
+			html += '<div class="bar"><i style="width:' + pct2.toFixed(1) + '%"></i></div>';
+			html += '<div class="hint" style="margin:0">Terpakai ' + gb(c.used_bytes, 3) + " GB dari \u00B1" + gb(denom2, 3) + " GB yang tersedia (terpakai + sisa bucket aktif saat ini).</div>";
+		}
+		var left = c.days_total - c.day_number;
+		html += '<div class="hint">Hari ke-' + c.day_number + " dari " + c.days_total
+			+ (left >= 0 ? " · sisa " + left + " hari" : " · lewat " + (-left) + " hari")
+			+ " · mulai " + fmtDate(a.start) + " · berakhir " + fmtExpiry(c.expiry) + "</div>";
+		var buckets = (api.buckets || []).filter(function(bk){ return !bk.frozen; });
 		html += '<div class="meta">';
 		var remainTxt = c.remaining_bytes == null ? "&mdash;" : gb(c.remaining_bytes, 3) + " GB";
 		var remainCls = (c.remaining_bytes != null && c.remaining_bytes < 2 * GB) ? ' style="color:var(--amber)"' : "";
