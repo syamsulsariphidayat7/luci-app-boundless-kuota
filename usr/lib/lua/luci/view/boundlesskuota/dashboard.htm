@@ -425,13 +425,13 @@ function render(){
 		html += '<div><div class="k">Terpakai</div><div class="v">' + gb(c.used_bytes, 3) + " GB</div></div>";
 		html += '<div><div class="k">Biaya</div><div class="v">' + rp(c.purchases_total) + "</div></div>";
 		html += "</div>";
-		var buckets = api.buckets || [];
+		var buckets = (api.buckets || []).filter(function(bk){ return !bk.frozen; });
 		if (buckets.length) {
 			html += '<div style="margin-top:14px;border-top:1px solid rgba(127,127,127,.18);padding-top:10px">';
 			html += '<div class="hint" style="margin:0 0 4px">Rincian bucket dari operator:</div>';
 			for (var bi = 0; bi < buckets.length; bi++) {
 				var bk = buckets[bi];
-				html += '<div class="kv"' + (bk.active ? "" : ' style="opacity:.55"') + '><span class="k">' + esc(bk.name) + (bk.frozen ? " (sudah tidak live)" : "") + (bk.active ? "" : " · tidak terpakai") + '</span><span class="v">sisa ' + gbb(bk.remaining_bytes) + " · terpakai " + gbb(bk.used_bytes) + "</span></div>";
+				html += '<div class="kv"' + (bk.active ? "" : ' style="opacity:.55"') + '><span class="k">' + esc(bk.name) + (bk.active ? "" : " · tidak terpakai") + '</span><span class="v">sisa ' + gbb(bk.remaining_bytes) + " · terpakai " + gbb(bk.used_bytes) + "</span></div>";
 			}
 			html += "</div>";
 		}

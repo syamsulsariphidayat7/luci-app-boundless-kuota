@@ -32,7 +32,8 @@ app ini buku catatannya. Sejak 0.4.0 satu-satunya sumber app ini adalah
   terpakai bucket sebagai reset (bucket lama dikreditkan habis
   penuh), jadi total terpakai tetap eksak untuk kebiasaan membeli
   saat bucket habis. Paket yang hilang dari daftar operator
-  dibekukan pada akumulasi terakhirnya.
+  dibekukan pada akumulasi terakhirnya (tetap dihitung di total
+  terpakai) dan tidak ditampilkan lagi di rincian bucket.
 - **Harga/GB efektif** = total biaya tercatat ÷ total terpakai
   operator — tersedia sebagai angka periode dan per hari (kumulatif)
   di tabel harian, bersama biaya riil per tanggal pembelian.
