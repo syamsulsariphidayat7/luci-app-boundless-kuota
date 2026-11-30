@@ -461,7 +461,7 @@ function render(){
 			html += "</div>";
 		}
 		if (h.api_active) {
-			html += '<div class="lock-note">Sumber: API Sunset · nomor ' + esc(api.number || "-") + ". Biaya = pembelian XL harga riil; terpakai &amp; sisa = angka operator.</div>";
+			html += '<div class="lock-note">Biaya = pembelian XL harga riil; terpakai &amp; sisa = angka operator.</div>';
 		} else if (h.api_stale) {
 			html += '<div class="lock-note amber">API Sunset tidak terjangkau — angka di halaman ini adalah data terakhir diambil ' + fmtDateTime(api.last_fetch) + " WIB.</div>";
 		} else if (!h.api_configured) {
@@ -576,7 +576,7 @@ function renderDaily(){
 	}
 	tbody.innerHTML = rows;
 	el("bkChartHint").textContent = (dailyExpanded ? ("Menampilkan semua " + daily.length + " hari.") : "Menampilkan 7 hari terakhir.") +
-		(avgBytes > 0 ? " Baris kuning: pemakaian di atas rata-rata (" + gb(avgBytes, 3) + " GB/hari)." : "");
+		(avgBytes > 0 ? " Baris kuning: pemakaian di atas rata-rata." : "");
 	var tg = el("bkDailyToggle");
 	tg.style.display = daily.length > 7 ? "" : "none";
 	tg.textContent = dailyExpanded ? "Tampilkan Ringkas" : ("Lihat Semua " + daily.length + " Hari");
@@ -705,9 +705,7 @@ function renderHealth(){
 	html += '<div class="kv"><span class="k">Status</span><span class="v ' + cls + '">' + esc(statusTxt) + "</span></div>";
 	html += '<div class="kv"><span class="k">Sumber data</span><span class="v">API Sunset (operator)</span></div>';
 	if (api.number) html += '<div class="kv"><span class="k">Nomor aktif</span><span class="v">' + esc(api.number) + "</span></div>";
-	html += '<div class="kv"><span class="k">Ambil terakhir</span><span class="v">' + fmtDateTime(api.last_fetch) + "</span></div>";
 	var cc = a ? a.computed : null;
-	if (cc && cc.remaining_all_bytes != null) html += '<div class="kv"><span class="k">Sisa semua paket</span><span class="v">' + gb(cc.remaining_all_bytes, 3) + " GB</span></div>";
 	html += '<div class="hint">Data diambil segar tiap halaman dibuka, tanpa cache. Hari tanpa kunjungan menyatu ke kunjungan berikutnya di tabel harian.</div>';
 	body.innerHTML = html;
 }
