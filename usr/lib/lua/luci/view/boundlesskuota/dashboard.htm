@@ -110,8 +110,10 @@
 .bk-wrap .card{background:rgba(9,9,13,.55);border-color:rgba(255,255,255,.16);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25)}
 .bk-wrap .modal{background:#161f27;color:#ececf1}
 .bk-wrap select.f,.bk-wrap input.f,.bk-wrap textarea.f{background:rgba(255,255,255,.07)}
-.bk-wrap .btn.alt{background:rgba(255,255,255,.08);color:#ececf1;border-color:rgba(255,255,255,.35)}
-.bk-wrap .btn.danger{color:#ff7b72;border-color:rgba(255,123,114,.55)}
+/* !important wajib: lapisan M3 tema memasang color !important
+   pada .btn, jadi aturan biasa selalu kalah. */
+.bk-wrap .btn.alt{background:rgba(255,255,255,.08);color:#ececf1 !important;border-color:rgba(255,255,255,.35)}
+.bk-wrap .btn.danger{color:#ff7b72 !important;border-color:rgba(255,123,114,.55)}
 .bk-wrap pre.bk-log{background:rgba(255,255,255,.08)}
 <% end %>
 </style>
