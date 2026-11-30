@@ -266,6 +266,7 @@ var GB = 1073741824;
 var MONTHS = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
 var state = null;
 var dailyExpanded = false;
+var purchExpanded = false;
 var histOpen = {};
 
 function el(id){ return document.getElementById(id); }
@@ -491,17 +492,34 @@ function renderPurchases(){
 			: "Belum ada pembelian SUCCESS tercatat XL dalam periode ini.") + "</div>";
 		return;
 	}
+	// Bawaan: hanya 7 hari terakhir yang tampil (pola yang sama
+	// dengan tabel harian); sisanya disembunyikan .older-row.
+	var tp = (state.today || "").split("-");
+	var cutoffTs = 0;
+	if (tp.length === 3) {
+		cutoffTs = new Date(Number(tp[0]), Number(tp[1]) - 1, Number(tp[2]) - 6).getTime() / 1000;
+	}
+	var oldCount = 0;
 	var rows = "";
 	for (var i = 0; i < list.length; i++) {
 		var tx = list[i];
+		var isOld = !!(tx.timestamp && cutoffTs && tx.timestamp < cutoffTs);
+		if (isOld) oldCount++;
 		var dt = tx.timestamp ? new Date(tx.timestamp * 1000) : null;
 		var dstr = dt ? (dt.getDate() + " " + (MONTHS[dt.getMonth()] || "") + " " + dt.getFullYear() +
 			" · " + ("0" + dt.getHours()).slice(-2) + ":" + ("0" + dt.getMinutes()).slice(-2)) : "-";
-		rows += "<tr><td>" + dstr + "</td><td>" + esc(tx.title || "-") + '</td><td class="r">' + (tx.price != null ? rp(tx.price) : "-") + (tx.overridden ? ' <span title="Harga katalog XL: ' + rp(tx.price_orig || 0) + '">*</span>' : "") + ' <button class="btn alt sm" type="button" data-txkey="' + esc(tx.key || "") + '" data-txprice="' + (tx.price || 0) + '">&#9998;</button>' + "</td></tr>";
+		rows += "<tr" + (isOld && !purchExpanded ? ' class="older-row"' : "") + "><td>" + dstr + "</td><td>" + esc(tx.title || "-") + '</td><td class="r">' + (tx.price != null ? rp(tx.price) : "-") + (tx.overridden ? ' <span title="Harga katalog XL: ' + rp(tx.price_orig || 0) + '">*</span>' : "") + ' <button class="btn alt sm" type="button" data-txkey="' + esc(tx.key || "") + '" data-txprice="' + (tx.price || 0) + '">&#9998;</button>' + "</td></tr>";
 	}
-	body.innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>Tanggal</th><th>Paket</th><th class="r">Harga</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+	var html = '<div style="overflow-x:auto"><table><thead><tr><th>Tanggal</th><th>Paket</th><th class="r">Harga</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
 		'<div class="kv" style="margin-top:8px"><span class="k">Total tercatat (' + (api.purchases_count || list.length) + ' pembelian)</span><span class="v">' + rp(api.purchases_total || 0) + "</span></div>" +
 		'<div class="hint">Riwayat resmi XL, semua kanal, hanya status SUCCESS; reload pulsa tidak dihitung. Harga beda dari katalog? Tap &#9998; untuk koreksi (bertanda *).</div>';
+	if (oldCount > 0) {
+		html += '<div class="hint">' + (purchExpanded ? ("Menampilkan semua " + list.length + " pembelian.") : "Menampilkan 7 hari terakhir.") + "</div>" +
+			'<button class="btn alt sm" id="bkPurchToggle" type="button" style="margin-top:6px">' + (purchExpanded ? "Tampilkan Ringkas" : ("Lihat Semua " + list.length + " Pembelian")) + "</button>";
+	}
+	body.innerHTML = html;
+	var ptg = el("bkPurchToggle");
+	if (ptg) ptg.onclick = function(){ purchExpanded = !purchExpanded; renderPurchases(); };
 	var btns = body.querySelectorAll("[data-txkey]");
 	for (var j = 0; j < btns.length; j++) {
 		btns[j].onclick = function(){
