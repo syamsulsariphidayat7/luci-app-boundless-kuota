@@ -62,6 +62,8 @@
 .bk-wrap .cost-line .sub{display:block;font-size:12.5px;opacity:.75}
 .bk-wrap .bar{height:12px;border-radius:999px;background:rgba(127,127,127,.22);overflow:hidden;margin:12px 0 6px}
 .bk-wrap .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--green),var(--cyan))}
+.bk-wrap .bar.lab{position:relative;height:20px}
+.bk-wrap .bar.lab span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden}
 .bk-wrap .loadbar{height:3px;border-radius:999px;overflow:hidden;margin:2px 0 8px}
 .bk-wrap .loadbar i{display:none;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,var(--green),var(--cyan))}
 .bk-wrap .loadbar.on i{display:block;animation:bkload 1.1s ease-in-out infinite}
@@ -276,6 +278,10 @@ function gb(bytes, dec){
 	var v = (Number(bytes) || 0) / GB;
 	return v.toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
+function gbTrim(bytes){
+	var v = (Number(bytes) || 0) / GB;
+	return v.toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+}
 function gbb(bytes){
 	var b = Number(bytes) || 0;
 	if (b > 0 && b < GB) return Math.round(b / 1048576).toLocaleString("id-ID") + " MB";
@@ -434,10 +440,8 @@ function render(){
 		html += '<div class="cost-line"><span class="lbl">Terpakai</span><b>' + gb(headUsed, 3) + ' GB</b>' +
 			(headPpg > 0 ? '<span class="sub">harga efektif ' + rp(headPpg) + "/GB</span>" : "") + "</div></div>";
 		if (igCurTotal > 0) {
-			var igCurUsed = Math.max(0, igCurTotal - igCurRemain);
-			var pct = Math.min(100, igCurUsed / igCurTotal * 100);
-			html += '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
-			html += '<div class="hint" style="margin:0">' + pct.toFixed(1).replace(".", ",") + "% dari " + gb(igCurTotal, 3) + " GB bucket IG yang sedang berjalan.</div>";
+			var pct = Math.min(100, igCurRemain / igCurTotal * 100);
+			html += '<div class="bar lab"><i style="width:' + pct.toFixed(1) + '%"></i><span>' + gbTrim(igCurRemain) + " GB/" + gbTrim(igCurTotal) + " GB</span></div>";
 		} else if (c.remaining_bytes != null) {
 			var denom2 = c.used_bytes + c.remaining_bytes;
 			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
