@@ -365,7 +365,7 @@ function M.unrecorded_estimate(st, purchases)
 			if #bn >= 8 and (pn == bn
 				or bn:find(pn, 1, true) or pn:find(bn, 1, true)) then
 				if not best or g.count > best.count then
-					best = { count = g.count, sum = g.sum, total = row.total_bytes }
+					best = { count = g.count, sum = g.sum, total = row.total_bytes, title = pn }
 				end
 				break
 			end
@@ -376,7 +376,7 @@ function M.unrecorded_estimate(st, purchases)
 	if buckets < 1 then buckets = 1 end
 	local avg = math.floor(best.sum / best.count + 0.5)
 	if avg <= 0 then return nil end
-	return { cost = buckets * avg, buckets = buckets, unit = avg }
+	return { cost = buckets * avg, buckets = buckets, unit = avg, title = best.title }
 end
 
 -- Ganti nomor aktif: total terpakai dipertahankan sebagai offset

@@ -416,9 +416,12 @@ function render(){
 		});
 		var igCount = 0;
 		(api.purchases || []).forEach(function(tx){ if ((tx.title || "").toLowerCase().indexOf("instagram") >= 0) igCount++; });
-		var igUsed = (igCount > 0 && igUnit > 0) ? Math.max(0, igCount * igUnit - igRemain) : igAcc;
+		var igEst = (c.unrecorded_est_buckets > 0 && (c.unrecorded_est_title || "").indexOf("instagram") >= 0) ? c.unrecorded_est_buckets : 0;
+		var igBought = igCount + igEst;
+		var igUsed = (igBought > 0 && igUnit > 0) ? Math.max(0, igBought * igUnit - igRemain) : igAcc;
 		var headUsed = (igFound && igUsed > 0) ? igUsed : c.used_bytes;
-		var headPpg = headUsed > 0 ? c.purchases_total / (headUsed / GB) : 0;
+		var headCost = c.purchases_total + (igEst > 0 ? (c.unrecorded_est_cost || 0) : 0);
+		var headPpg = headUsed > 0 ? headCost / (headUsed / GB) : 0;
 		html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">';
 		html += '<div class="bigrow"><div class="big">' + rp(c.purchases_total) + ' <small>tercatat · ' + c.purchases_count + " pembelian</small></div>"
 			+ (c.unrecorded_est_cost > 0 ? '<div class="bigsep"></div><div class="big est">' + rp(c.purchases_total + c.unrecorded_est_cost) + ' <small>perkiraan total · ' + (c.purchases_count + c.unrecorded_est_buckets) + " pembelian (tertunda +" + rp(c.unrecorded_est_unit) + " \u00D7 " + c.unrecorded_est_buckets + ")</small></div>" : "")

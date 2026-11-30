@@ -447,6 +447,7 @@ function action_status()
 			unrecorded_est_cost = est and est.cost or 0,
 			unrecorded_est_buckets = est and est.buckets or 0,
 			unrecorded_est_unit = est and est.unit or 0,
+			unrecorded_est_title = est and est.title or "",
 			cicilan_base = purch.total + (est and est.cost or 0),
 			cicilan_paid = cic.paid,
 			cicilan_sisa = cic.sisa,
