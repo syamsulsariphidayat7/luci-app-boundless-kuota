@@ -411,8 +411,13 @@ function render(){
 	} else {
 		var html = "";
 		var igRemain = 0, igAcc = 0, igUnit = 0, igFound = false;
+		var igCurTotal = 0, igCurRemain = -1;
 		(api.buckets || []).forEach(function(bk){
-			if ((bk.name || "").toLowerCase().indexOf("instagram") >= 0) { igFound = true; igRemain += bk.remaining_bytes || 0; igAcc += bk.acc_bytes || 0; if ((bk.total_bytes || 0) > igUnit) igUnit = bk.total_bytes; }
+			if ((bk.name || "").toLowerCase().indexOf("instagram") >= 0) {
+				igFound = true; igRemain += bk.remaining_bytes || 0; igAcc += bk.acc_bytes || 0;
+				if ((bk.total_bytes || 0) > igUnit) igUnit = bk.total_bytes;
+				if (!bk.frozen && (bk.remaining_bytes || 0) >= igCurRemain) { igCurRemain = bk.remaining_bytes || 0; igCurTotal = bk.total_bytes || 0; }
+			}
 		});
 		var igCount = 0;
 		(api.purchases || []).forEach(function(tx){ if ((tx.title || "").toLowerCase().indexOf("instagram") >= 0) igCount++; });
@@ -428,11 +433,11 @@ function render(){
 			+ "</div>";
 		html += '<div class="cost-line"><span class="lbl">Terpakai</span><b>' + gb(headUsed, 3) + ' GB</b>' +
 			(headPpg > 0 ? '<span class="sub">harga efektif ' + rp(headPpg) + "/GB</span>" : "") + "</div></div>";
-		if (igFound) {
-			var denom = igUsed + igRemain;
-			var pct = denom > 0 ? Math.min(100, igUsed / denom * 100) : 0;
+		if (igCurTotal > 0) {
+			var igCurUsed = Math.max(0, igCurTotal - igCurRemain);
+			var pct = Math.min(100, igCurUsed / igCurTotal * 100);
 			html += '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
-			html += '<div class="hint" style="margin:0">' + pct.toFixed(1).replace(".", ",") + "% dari " + gb(denom, 3) + " GB kuota IG yang dibeli periode ini.</div>";
+			html += '<div class="hint" style="margin:0">' + pct.toFixed(1).replace(".", ",") + "% dari " + gb(igCurTotal, 3) + " GB bucket IG yang sedang berjalan.</div>";
 		} else if (c.remaining_bytes != null) {
 			var denom2 = c.used_bytes + c.remaining_bytes;
 			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
