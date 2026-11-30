@@ -615,6 +615,7 @@ function renderSpend(){
 	var est = c.purchases_total + avg * remainDays;
 	var html = "";
 	html += '<div class="kv"><span class="k">Rata-rata belanja</span><span class="v">' + rp(avg) + "/hari</span></div>";
+	html += '<div class="kv"><span class="k">Rata-rata pemakaian</span><span class="v">' + gb(c.used_bytes / Math.max(1, c.day_number), 2) + " GB/hari</span></div>";
 	html += '<div class="kv"><span class="k">Perkiraan total akhir periode</span><span class="v">' + rp(est) + "</span></div>";
 	html += '<div class="hint">Perkiraan dari laju belanja ' + c.day_number + " hari berjalan, untuk sisa " + remainDays + " hari. Angka akhir bisa berbeda — add-on dibeli saat kuota habis.</div>";
 	body.innerHTML = html;
