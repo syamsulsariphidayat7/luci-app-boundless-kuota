@@ -24,6 +24,9 @@
 --               ambil terakhir hari itu },
 --     txs   = { [kunci transaksi] = transaksi terakumulasi },
 --     price_overrides = { [kunci transaksi] = harga riil (Rp) },
+--     cicilan = { { date = "YYYY-MM-DD", amount = Rp }, ... }
+--       (buku pembayaran cicilan periode berjalan; total tagihan
+--       periode dikurangi pembayaran-pembayaran ini)
 --     last_fetch     = epoch ambil sukses terakhir,
 --     last_remaining = sisa operator total (byte) saat ambil itu,
 --   }
@@ -515,6 +518,18 @@ function M.api_purchases(st, start_date, end_excl)
 	return { list = list, total = total, count = #list }
 end
 
+-- Buku cicilan periode: daftar pembayaran yang dicatat pengguna
+-- terhadap tagihan periode (total tercatat, atau perkiraan total
+-- bila ada isi ulang belum tercatat). Sisa tidak pernah negatif.
+function M.cicilan_totals(st, base)
+	local paid = 0
+	local list = (st and type(st.cicilan) == "table") and st.cicilan or {}
+	for _, p in ipairs(list) do paid = paid + (tonumber(p.amount) or 0) end
+	local sisa = (tonumber(base) or 0) - paid
+	if sisa < 0 then sisa = 0 end
+	return { paid = paid, sisa = sisa, count = #list, list = list }
+end
+
 -- Biaya tercatat (harga riil) per tanggal di jendela yang sama:
 -- { ["YYYY-MM-DD"] = Rp } untuk kolom biaya tabel harian.
 function M.purchases_by_day(st, start_date, end_excl)
@@ -543,12 +558,19 @@ function M.period_snapshot(st, start, end_excl, used_bytes)
 			overridden = item.overridden or nil,
 		}
 	end
+	local est = M.unrecorded_estimate(st, purch.list)
+	local cicilan_base = purch.total + (est and est.cost or 0)
+	local cic = M.cicilan_totals(st, cicilan_base)
 	return {
 		start = start,
 		end_date = end_excl,
 		duration_days = M.day_diff(start, end_excl) or 0,
 		used_bytes = tonumber(used_bytes) or 0,
 		paid = purch.total,
+		cicilan = cic.list,
+		cicilan_base = cicilan_base,
+		cicilan_paid = cic.paid,
+		cicilan_sisa = cic.sisa,
 		purchases_count = purch.count,
 		purchases = list,
 	}

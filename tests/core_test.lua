@@ -122,6 +122,23 @@ eq(found_ov, true, "tx: baris override bertanda, harga riil + harga katalog ters
 eq(core.purchases_by_day(st, "2026-10-21", "2026-10-23")["2026-10-22"], 28000,
 	"tx: biaya per hari ikut harga riil")
 
+-- Buku cicilan periode: pembayaran mengurangi sisa tagihan.
+st.cicilan = { { date = "2026-10-22", amount = 50000 } }
+local ct = core.cicilan_totals(st, 69000)
+eq(ct.paid, 50000, "cicilan: terbayar Rp50.000")
+eq(ct.sisa, 19000, "cicilan: sisa Rp19.000 dari tagihan Rp69.000")
+eq(ct.count, 1, "cicilan: 1 pembayaran tercatat")
+st.cicilan = { { date = "2026-10-22", amount = 50000 }, { date = "2026-10-23", amount = 30000 } }
+eq(core.cicilan_totals(st, 69000).sisa, 0, "cicilan: bayar melebihi tagihan -> sisa 0")
+-- Snapshot membekukan buku cicilan + basis tagihannya.
+st.cicilan = { { date = "2026-10-22", amount = 20000 } }
+local snapc = core.period_snapshot(st, "2026-10-21", "2026-10-23", 0)
+eq(snapc.cicilan_paid, 20000, "snapshot cicilan: terbayar Rp20.000 ikut dibekukan")
+eq(snapc.cicilan_base, 28000, "snapshot cicilan: basis = total tercatat Rp28.000")
+eq(snapc.cicilan_sisa, 8000, "snapshot cicilan: sisa Rp8.000")
+eq(snapc.paid, 28000, "snapshot cicilan: paid tetap total harga Rp28.000")
+st.cicilan = nil
+
 -- ===== Snapshot periode (biaya tercatat + daftar permanen) =====
 local st3 = core.api_seed({ benefit("Dasar", 500, 500) }, 0)
 core.api_update(st3, { benefit("Dasar", 500, 491) })

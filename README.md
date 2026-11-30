@@ -26,6 +26,13 @@ app ini buku catatannya. Sejak 0.4.0 satu-satunya sumber app ini adalah
   (mis. Xtra Combo Plus katalog Rp35.000 dibayar Rp30.000). Reload /
   isi pulsa **tidak** dihitung: itu pendanaan, bukan pembelian.
   Koreksi harga bertahan lintas periode.
+- **Buku cicilan per periode:** kartu Cicilan (di bawah Perkiraan
+  Biaya) mencatat pembayaran-pembayaran terhadap tagihan periode
+  berjalan — total tercatat, atau perkiraan total bila ada isi
+  ulang yang belum tercatat. Sisa = tagihan - total pembayaran,
+  dan buku ini ikut dibekukan ke Riwayat saat periode ditutup.
+  Pembelian Tercatat (XL) sendiri tidak berubah: di sana hanya
+  harga yang bisa di-overwrite.
 - **Pemakaian harian sadar-reset:** paket add-on (mis. Bonus Kuota
   Instagram 10GB) tidak menumpuk — membeli lagi me-reset bucket ke
   penuh dan sisa lama hangus. Akumulasi membaca penurunan besar

@@ -8,6 +8,7 @@ module("luci.controller.boundlesskuota", package.seeall)
 --                    tanpa periode aktif: buat periode pertama
 --   POST undo     -> urungkan periode baru terakhir (pulihkan sebelumnya)
 --   POST txprice  -> koreksi harga riil satu transaksi tercatat
+--   POST cicilan_add / cicilan_del -> buku pembayaran cicilan periode
 --   POST settings -> simpan masa aktif untuk periode berikutnya
 --   GET  export   -> unduh cadangan JSON (riwayat + periode + pengaturan)
 --   POST import   -> pulihkan cadangan JSON
@@ -38,6 +39,10 @@ function index()
 		post("action_undo")).leaf = true
 	entry({"admin", "services", "boundlesskuota", "txprice"},
 		post("action_txprice")).leaf = true
+	entry({"admin", "services", "boundlesskuota", "cicilan_add"},
+		post("action_cicilan_add")).leaf = true
+	entry({"admin", "services", "boundlesskuota", "cicilan_del"},
+		post("action_cicilan_del")).leaf = true
 	entry({"admin", "services", "boundlesskuota", "settings"},
 		post("action_settings")).leaf = true
 	entry({"admin", "services", "boundlesskuota", "export"},
@@ -377,11 +382,18 @@ local function collect_history(uci)
 			duration_days = tonumber(s.duration_days) or 0,
 			used_bytes = tonumber(s.used_bytes) or 0,
 			paid = tonumber(s.paid) or 0,
+			cicilan_base = tonumber(s.cicilan_base) or 0,
+			cicilan_paid = tonumber(s.cicilan_paid) or 0,
+			cicilan_sisa = tonumber(s.cicilan_sisa) or 0,
 			purchases_count = tonumber(s.purchases_count) or 0,
 		}
 		if s.purchases then
 			local p = luci.jsonc.parse(s.purchases)
 			if type(p) == "table" then item.purchases = p end
+		end
+		if s.cicilan then
+			local p = luci.jsonc.parse(s.cicilan)
+			if type(p) == "table" then item.cicilan = p end
 		end
 		list[#list + 1] = item
 	end)
@@ -415,6 +427,9 @@ function action_status()
 		if day_number < 1 then day_number = 1 end
 		if day_number > active.days then day_number = active.days end
 		local est = st and core.unrecorded_estimate(st, purch.list) or nil
+		local cic = st and core.cicilan_totals(st,
+			purch.total + (est and est.cost or 0))
+			or { paid = 0, sisa = 0, count = 0, list = {} }
 		computed = {
 			expiry = expiry,
 			expired = expired,
@@ -432,9 +447,14 @@ function action_status()
 			unrecorded_est_cost = est and est.cost or 0,
 			unrecorded_est_buckets = est and est.buckets or 0,
 			unrecorded_est_unit = est and est.unit or 0,
+			cicilan_base = purch.total + (est and est.cost or 0),
+			cicilan_paid = cic.paid,
+			cicilan_sisa = cic.sisa,
+			cicilan_count = cic.count,
 		}
 		api.purchases = purch.list
 		api.purchases_total = purch.total
+		api.cicilan = cic.list
 		api.purchases_count = purch.count
 		api.buckets = st and core.bucket_list(st) or {}
 		api.last_fetch = st and st.last_fetch or nil
@@ -531,6 +551,7 @@ function action_start()
 				start = active.start, end_date = end_excl,
 				duration_days = core.day_diff(active.start, end_excl) or 0,
 				used_bytes = 0, paid = 0, purchases_count = 0, purchases = {},
+				cicilan = {}, cicilan_base = 0, cicilan_paid = 0, cicilan_sisa = 0,
 			}
 		end
 		local sid = uci:section(CONFIG, "snapshot")
@@ -539,6 +560,10 @@ function action_start()
 		uci:set(CONFIG, sid, "duration_days", fmt_num(snap.duration_days))
 		uci:set(CONFIG, sid, "used_bytes", fmt_num(snap.used_bytes))
 		uci:set(CONFIG, sid, "paid", fmt_num(snap.paid))
+		uci:set(CONFIG, sid, "cicilan", luci.jsonc.stringify(snap.cicilan or {}))
+		uci:set(CONFIG, sid, "cicilan_base", fmt_num(snap.cicilan_base or 0))
+		uci:set(CONFIG, sid, "cicilan_paid", fmt_num(snap.cicilan_paid or 0))
+		uci:set(CONFIG, sid, "cicilan_sisa", fmt_num(snap.cicilan_sisa or 0))
 		uci:set(CONFIG, sid, "purchases_count", fmt_num(snap.purchases_count))
 		uci:set(CONFIG, sid, "purchases", luci.jsonc.stringify(snap.purchases))
 
@@ -635,6 +660,9 @@ end
 -- Override disimpan di keadaan API per kunci transaksi; price
 -- kosong menghapus override. Total Pembelian Tercatat sesudahnya
 -- = pengeluaran sebenarnya.
+-- Cicilan TIDAK dicatat di sini: Pembelian Tercatat (XL) hanya
+-- mendukung overwrite harga. Pembayaran cicilan adalah buku
+-- tersendiri per periode (action_cicilan_add / _del).
 function action_txprice()
 	if not require_post() then return end
 	local key = luci.http.formvalue("key")
@@ -653,6 +681,41 @@ function action_txprice()
 		end
 		st.price_overrides[key] = p
 	end
+	-- (buku cicilan periode ditangani endpoint cicilan_*)
+	save_json_file(api_state_path(), st)
+	return write_json({ ok = true })
+end
+
+-- Buku cicilan periode berjalan (0.4.19): pembayaran yang dicatat
+-- pengguna terhadap tagihan periode (total tercatat, atau
+-- perkiraan total bila ada isi ulang belum tercatat). Tersimpan
+-- di keadaan API periode ini; tidak terbawa ke periode berikut.
+function action_cicilan_add()
+	if not require_post() then return end
+	local amount = tonumber(luci.http.formvalue("amount") or "")
+	if not amount or amount < 1 or amount > 100000000
+		or amount ~= math.floor(amount) then
+		return write_json({ ok = false, error = "Nominal pembayaran tidak sah." }, 400)
+	end
+	local st = load_json_file(api_state_path())
+	if not st then
+		return write_json({ ok = false, error = "Belum ada data periode." }, 400)
+	end
+	st.cicilan = type(st.cicilan) == "table" and st.cicilan or {}
+	st.cicilan[#st.cicilan + 1] = { date = today_str(), amount = amount }
+	save_json_file(api_state_path(), st)
+	return write_json({ ok = true })
+end
+
+function action_cicilan_del()
+	if not require_post() then return end
+	local idx = tonumber(luci.http.formvalue("index") or "")
+	local st = load_json_file(api_state_path())
+	if not st or type(st.cicilan) ~= "table" or not idx
+		or idx ~= math.floor(idx) or idx < 1 or idx > #st.cicilan then
+		return write_json({ ok = false, error = "Pembayaran tidak ditemukan." }, 400)
+	end
+	table.remove(st.cicilan, idx)
 	save_json_file(api_state_path(), st)
 	return write_json({ ok = true })
 end

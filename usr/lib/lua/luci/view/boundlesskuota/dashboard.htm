@@ -204,6 +204,11 @@
 			</div>
 
 			<div class="card">
+				<h2>Cicilan</h2>
+				<div id="bkCicilanBody"><div class="hint">Memuat...</div></div>
+			</div>
+
+			<div class="card">
 				<h2>Status Data</h2>
 				<div id="bkHealthBody"><div class="hint">Memuat...</div></div>
 			</div>
@@ -455,6 +460,7 @@ function render(){
 	renderDaily();
 	renderHistory();
 	renderSpend();
+	renderCicilan();
 	renderHealth();
 	// Undo
 	el("bkUndoBox").style.display = state.can_undo ? "block" : "none";
@@ -572,6 +578,12 @@ function renderHistory(){
 				var p = s.purchases[j];
 				items += "<div>" + fmtDate(p.date) + " · " + esc(p.title || "-") + " · " + rp(p.price) + (p.overridden ? ' <span title="Harga katalog XL: ' + rp(p.price_orig || 0) + '">*</span>' : "") + "</div>";
 			}
+			if (s.cicilan && s.cicilan.length) {
+				items += '<div style="margin-top:6px">Cicilan: terbayar ' + rp(s.cicilan_paid) + " dari " + rp(s.cicilan_base) + " · sisa saat ditutup " + rp(s.cicilan_sisa) + "</div>";
+				for (var k = 0; k < s.cicilan.length; k++) {
+					items += "<div>" + fmtDate(s.cicilan[k].date) + " · pembayaran · " + rp(s.cicilan[k].amount) + "</div>";
+				}
+			}
 			rows += '<tr class="detail-row" data-histrow="' + esc(key) + '" style="display:' + (histOpen[key] ? "" : "none") + '"><td colspan="4">' + items + "</td></tr>";
 		}
 	}
@@ -600,13 +612,53 @@ function renderSpend(){
 	if (!c.purchases_total) { body.innerHTML = '<div class="hint">Belum ada pembelian tercatat pada periode ini.</div>'; return; }
 	var avg = c.purchases_total / Math.max(1, c.day_number);
 	var remainDays = Math.max(0, c.days_total - c.day_number);
-	var est = c.purchases_total + avg * remainDays;
+	var est = c.purchases_full + avg * remainDays;
 	var html = "";
 	html += '<div class="kv"><span class="k">Rata-rata belanja</span><span class="v">' + rp(avg) + "/hari</span></div>";
 	html += '<div class="kv"><span class="k">Perkiraan total akhir periode</span><span class="v">' + rp(est) + "</span></div>";
 	html += '<div class="hint">Perkiraan dari laju belanja ' + c.day_number + " hari berjalan, untuk sisa " + remainDays + " hari. Angka akhir bisa berbeda — add-on dibeli saat kuota habis.</div>";
-	if (c.expired) html += '<div class="hint" style="color:var(--amber)">Periode sudah berakhir ' + fmtExpiry(c.expiry) + ".</div>";
 	body.innerHTML = html;
+}
+
+function renderCicilan(){
+	var body = el("bkCicilanBody");
+	var a = state.active, c = a ? a.computed : null;
+	if (!a || !c) { body.innerHTML = '<div class="hint">Belum ada periode aktif.</div>'; return; }
+	if (!c.purchases_count) { body.innerHTML = '<div class="hint">Belum ada pembelian tercatat pada periode ini.</div>'; return; }
+	var list = (state.api && state.api.cicilan) || [];
+	var html = "";
+	html += '<div class="kv"><span class="k">' + (c.unrecorded_est_cost > 0 ? "Perkiraan total periode" : "Total periode berjalan") + '</span><span class="v">' + rp(c.cicilan_base) + "</span></div>";
+	for (var i = 0; i < list.length; i++) {
+		html += '<div class="kv"><span class="k">' + fmtDate(list[i].date) + ' · pembayaran</span><span class="v">' + rp(list[i].amount) + ' <button class="btn alt sm" type="button" data-cicdel="' + i + '" title="Hapus pembayaran">&#10005;</button></span></div>';
+	}
+	html += '<div class="kv"><span class="k">Sudah dibayar</span><span class="v">' + rp(c.cicilan_paid) + "</span></div>";
+	if (c.cicilan_sisa > 0) {
+		html += '<div class="big" style="margin-top:8px">' + rp(c.cicilan_sisa) + ' <small>sisa cicilan</small></div>';
+	} else {
+		html += '<div class="kv" style="margin-top:8px"><span class="k">Sisa cicilan</span><span class="v" style="color:#34d399">Lunas</span></div>';
+	}
+	html += '<button class="btn alt sm" id="bkCicAdd" type="button" style="margin-top:10px">Tambah Pembayaran</button>';
+	html += '<div class="hint" style="margin-top:8px">Pembayaran cicilan untuk tagihan periode ini. Beli paket tetap lewat Pembelian Tercatat (XL); di sana hanya harga yang bisa di-overwrite.</div>';
+	body.innerHTML = html;
+	var add = el("bkCicAdd");
+	if (add) add.onclick = function(){
+		var v = prompt("Jumlah pembayaran cicilan (Rp):", "");
+		if (v === null || v === "") return;
+		post("cicilan_add", { amount: v }, function(st2, d){
+			if (d && d.ok) load();
+			else alert((d && d.error) || "Gagal mencatat pembayaran.");
+		});
+	};
+	var dels = body.querySelectorAll("[data-cicdel]");
+	for (var j = 0; j < dels.length; j++) {
+		dels[j].onclick = function(){
+			if (!confirm("Hapus pembayaran ini dari buku cicilan?")) return;
+			post("cicilan_del", { index: String(Number(this.getAttribute("data-cicdel")) + 1) }, function(st2, d){
+				if (d && d.ok) load();
+				else alert((d && d.error) || "Gagal menghapus pembayaran.");
+			});
+		};
+	}
 }
 
 function renderHealth(){

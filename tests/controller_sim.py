@@ -277,6 +277,27 @@ _it = [p for p in s["api"]["purchases"] if p.get("key") == "c:X1"]
 check(len(_it) == 1 and _it[0]["price"] == 30000 and _it[0].get("overridden") is True,
       "txprice: baris XCP bertanda override")
 
+
+# 4b) Buku cicilan periode: tambah pembayaran -> sisa berkurang.
+r = call_action("action_cicilan_add", {"amount": "20000"})
+check(r["ok"], "cicilan: tambah pembayaran ok", str(r))
+s = call_action("action_status")
+c = s["active"]["computed"]
+check(c["cicilan_base"] == 39000, "cicilan: basis = total tercatat Rp39.000",
+      str(c.get("cicilan_base")))
+check(c["cicilan_paid"] == 20000, "cicilan: terbayar Rp20.000", str(c.get("cicilan_paid")))
+check(c["cicilan_sisa"] == 19000, "cicilan: sisa Rp19.000", str(c.get("cicilan_sisa")))
+check(len(s["api"]["cicilan"]) == 1, "cicilan: 1 entri pembayaran terbaca di status")
+r = call_action("action_cicilan_add", {"amount": "abc"})
+check(not r["ok"], "cicilan: nominal tidak sah ditolak", str(r))
+r = call_action("action_cicilan_del", {"index": "1"})
+check(r["ok"], "cicilan: hapus pembayaran ok", str(r))
+s = call_action("action_status")
+check(s["active"]["computed"]["cicilan_sisa"] == 39000,
+      "cicilan: sisa kembali Rp39.000 sesudah hapus")
+check(s["active"]["computed"]["purchases_total"] == 39000,
+      "cicilan: total tercatat tidak berubah oleh buku cicilan")
+
 # 5-8) Pertumbuhan + reset bucket IG (beli saat habis, tidak menumpuk).
 set_welcome(20, 6)
 s = call_action("action_status")
