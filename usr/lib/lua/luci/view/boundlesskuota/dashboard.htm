@@ -441,7 +441,8 @@ function render(){
 			(headPpg > 0 ? '<span class="sub">harga efektif ' + rp(headPpg) + "/GB</span>" : "") + "</div></div>";
 		if (igCurTotal > 0) {
 			var pct = Math.min(100, igCurRemain / igCurTotal * 100);
-			html += '<div class="bar lab"><i style="width:' + pct.toFixed(1) + '%"></i><span>' + gbTrim(igCurRemain) + " GB/" + gbTrim(igCurTotal) + " GB</span></div>";
+			var barBg = pct <= 20 ? "background:linear-gradient(90deg,#dc2626,#ef4444);" : (pct <= 50 ? "background:linear-gradient(90deg,#d97706,#f59e0b);" : "");
+			html += '<div class="bar lab"><i style="width:' + pct.toFixed(1) + "%;" + barBg + '"></i><span>' + gbTrim(igCurRemain) + " GB/" + gbTrim(igCurTotal) + " GB</span></div>";
 		} else if (c.remaining_bytes != null) {
 			var denom2 = c.used_bytes + c.remaining_bytes;
 			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
