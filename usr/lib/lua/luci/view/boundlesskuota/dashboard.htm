@@ -66,7 +66,7 @@
 .bk-wrap .loadbar i{display:none;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,var(--green),var(--cyan))}
 .bk-wrap .loadbar.on i{display:block;animation:bkload 1.1s ease-in-out infinite}
 @keyframes bkload{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-.bk-wrap .meta{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px}
+.bk-wrap .meta{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
 @media(max-width:640px){.bk-wrap .meta{grid-template-columns:repeat(3,1fr)}}
 .bk-wrap .meta .k{font-size:11.5px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}
 .bk-wrap .meta .v{font-size:16.5px;font-weight:700}
@@ -429,7 +429,7 @@ function render(){
 			var denom = igUsed + igRemain;
 			var pct = denom > 0 ? Math.min(100, igUsed / denom * 100) : 0;
 			html += '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
-			html += '<div class="hint" style="margin:0">Terpakai IG ' + gb(igUsed, 3) + " GB dari " + gb(denom, 3) + " GB kuota IG yang dibeli periode ini.</div>";
+			html += '<div class="hint" style="margin:0">' + pct.toFixed(1).replace(".", ",") + "% dari " + gb(denom, 3) + " GB kuota IG yang dibeli periode ini.</div>";
 		} else if (c.remaining_bytes != null) {
 			var denom2 = c.used_bytes + c.remaining_bytes;
 			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
@@ -449,10 +449,8 @@ function render(){
 		html += '<div><div class="k">Sisa Aktif</div><div class="v"' + remainCls + ">" + remainTxt + "</div></div>";
 		html += '<div><div class="k">Sisa Total</div><div class="v">' + totalTxt + "</div></div>";
 		html += '<div><div class="k">Hari Ini</div><div class="v">' + gb(c.today_bytes, 3) + " GB</div></div>";
-		html += '<div><div class="k">Terpakai IG</div><div class="v">' + (igFound ? gb(igUsed, 3) + " GB" : "&mdash;") + "</div></div>";
 		html += '<div><div class="k">Terpakai Total</div><div class="v">' + gb(c.used_bytes, 3) + " GB</div></div>";
 		html += "</div>";
-		html += '<div class="hint">Sisa Aktif = IG + Free Fire + bucket aktif lain; Sisa Total = semua bucket termasuk bundle &amp; Bonus 5G. Terpakai = akumulasi app sepanjang periode, sadar reset.</div>';
 		if (buckets.length) {
 			html += '<div style="margin-top:14px;border-top:1px solid rgba(127,127,127,.18);padding-top:10px">';
 			html += '<div class="hint" style="margin:0 0 4px">Rincian bucket dari operator:</div>';
