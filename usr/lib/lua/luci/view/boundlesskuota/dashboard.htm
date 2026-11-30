@@ -612,7 +612,7 @@ function renderSpend(){
 	if (!c.purchases_total) { body.innerHTML = '<div class="hint">Belum ada pembelian tercatat pada periode ini.</div>'; return; }
 	var avg = c.purchases_total / Math.max(1, c.day_number);
 	var remainDays = Math.max(0, c.days_total - c.day_number);
-	var est = c.purchases_full + avg * remainDays;
+	var est = c.purchases_total + avg * remainDays;
 	var html = "";
 	html += '<div class="kv"><span class="k">Rata-rata belanja</span><span class="v">' + rp(avg) + "/hari</span></div>";
 	html += '<div class="kv"><span class="k">Perkiraan total akhir periode</span><span class="v">' + rp(est) + "</span></div>";
@@ -627,13 +627,12 @@ function renderCicilan(){
 	if (!c.purchases_count) { body.innerHTML = '<div class="hint">Belum ada pembelian tercatat pada periode ini.</div>'; return; }
 	var list = (state.api && state.api.cicilan) || [];
 	var html = "";
-	html += '<div class="kv"><span class="k">' + (c.unrecorded_est_cost > 0 ? "Perkiraan total periode" : "Total periode berjalan") + '</span><span class="v">' + rp(c.cicilan_base) + "</span></div>";
 	for (var i = 0; i < list.length; i++) {
 		html += '<div class="kv"><span class="k">' + fmtDate(list[i].date) + ' · pembayaran</span><span class="v">' + rp(list[i].amount) + ' <button class="btn alt sm" type="button" data-cicdel="' + i + '" title="Hapus pembayaran">&#10005;</button></span></div>';
 	}
 	html += '<div class="kv"><span class="k">Sudah dibayar</span><span class="v">' + rp(c.cicilan_paid) + "</span></div>";
 	if (c.cicilan_sisa > 0) {
-		html += '<div class="big" style="margin-top:8px">' + rp(c.cicilan_sisa) + ' <small>sisa cicilan</small></div>';
+		html += '<div class="big" style="margin-top:8px;color:#f59e0b">' + rp(c.cicilan_sisa) + ' <small>sisa cicilan</small></div>';
 	} else {
 		html += '<div class="kv" style="margin-top:8px"><span class="k">Sisa cicilan</span><span class="v" style="color:#34d399">Lunas</span></div>';
 	}
