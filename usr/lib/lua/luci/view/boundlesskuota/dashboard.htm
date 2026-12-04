@@ -282,6 +282,11 @@ function gbTrim(bytes){
 	var v = (Number(bytes) || 0) / GB;
 	return v.toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 }
+function barSisa(remain, total, label, first){
+	var pct = total > 0 ? Math.min(100, Math.max(0, remain) / total * 100) : 0;
+	var bg = pct <= 20 ? "background:linear-gradient(90deg,#dc2626,#ef4444);" : (pct <= 50 ? "background:linear-gradient(90deg,#d97706,#f59e0b);" : "");
+	return '<div class="bar lab"' + (first ? "" : ' style="margin-top:6px"') + '><i style="width:' + pct.toFixed(1) + "%;" + bg + '"></i><span>' + label + "</span></div>";
+}
 function gbb(bytes){
 	var b = Number(bytes) || 0;
 	if (b > 0 && b < GB) return Math.round(b / 1048576).toLocaleString("id-ID") + " MB";
@@ -427,6 +432,13 @@ function render(){
 				nonIgAcc += bk.acc_bytes || 0;
 			}
 		});
+		var actTot = 0, allTot = 0;
+		(api.buckets || []).forEach(function(bk){
+			if (bk.frozen) return;
+			allTot += bk.total_bytes || 0;
+			if (bk.active) actTot += bk.total_bytes || 0;
+		});
+		if (actTot <= 0) actTot = allTot;
 		var igCount = 0;
 		(api.purchases || []).forEach(function(tx){ if ((tx.title || "").toLowerCase().indexOf("instagram") >= 0) igCount++; });
 		var igEst = (c.unrecorded_est_buckets > 0 && (c.unrecorded_est_title || "").indexOf("instagram") >= 0) ? c.unrecorded_est_buckets : 0;
@@ -450,15 +462,17 @@ function render(){
 		html += '<div class="cost-line"><span class="lbl">Terpakai</span><b>' + gb(headUsed, 3) + ' GB</b>' +
 			(headPpg > 0 ? '<span class="sub">harga efektif ' + rp(headPpg) + "/GB</span>" : "") + "</div></div>";
 		if (igCurTotal > 0) {
-			var pct = Math.min(100, igCurRemain / igCurTotal * 100);
-			var barBg = pct <= 20 ? "background:linear-gradient(90deg,#dc2626,#ef4444);" : (pct <= 50 ? "background:linear-gradient(90deg,#d97706,#f59e0b);" : "");
-			html += '<div class="bar lab"><i style="width:' + pct.toFixed(1) + "%;" + barBg + '"></i><span>' + gbTrim(igCurRemain) + " GB/" + gbTrim(igCurTotal) + " GB</span></div>";
+			html += barSisa(igCurRemain, igCurTotal, "IG " + gbTrim(igCurRemain) + " GB/" + gbTrim(igCurTotal) + " GB", true);
 		} else if (c.remaining_bytes != null) {
 			var denom2 = c.used_bytes + c.remaining_bytes;
 			var pct2 = denom2 > 0 ? Math.min(100, c.used_bytes / denom2 * 100) : 0;
 			html += '<div class="bar"><i style="width:' + pct2.toFixed(1) + '%"></i></div>';
 			html += '<div class="hint" style="margin:0">Terpakai ' + gb(c.used_bytes, 3) + " GB dari \u00B1" + gb(denom2, 3) + " GB yang tersedia (terpakai + sisa bucket aktif saat ini).</div>";
 		}
+		if (c.remaining_bytes != null && actTot > 0)
+			html += barSisa(c.remaining_bytes, actTot, "Aktif " + gbTrim(c.remaining_bytes) + " GB/" + gbTrim(actTot) + " GB", igCurTotal <= 0);
+		if (c.remaining_all_bytes != null && allTot > 0)
+			html += barSisa(c.remaining_all_bytes, allTot, "Total " + gbTrim(c.remaining_all_bytes) + " GB/" + gbTrim(allTot) + " GB", false);
 		var left = c.days_total - c.day_number;
 		html += '<div class="hint">Hari ke-' + c.day_number + " dari " + c.days_total
 			+ (left >= 0 ? " · sisa " + left + " hari" : " · lewat " + (-left) + " hari")
