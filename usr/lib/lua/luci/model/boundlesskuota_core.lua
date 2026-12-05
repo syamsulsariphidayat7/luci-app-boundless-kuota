@@ -142,11 +142,20 @@ function M.api_update(st, live)
 			local acc = entry_acc(e)
 			local last = tonumber(e.last_used) or 0
 			local total_old = tonumber(e.total) or 0
+			-- Tanda isi ulang: sisa melonjak kembali ke (nyaris)
+			-- penuh dari posisi yang belum penuh — sahih walau
+			-- penurunan terpakai yang teramati kecil (beli sebelum
+			-- habis, sisa lama hangus dan bucket mulai dari nol).
+			local total_new = tonumber(b.total) or 0
+			local refilled = total_old > 0 and total_new > 0
+				and (total_new - used) >= total_new * 0.95
+				and (total_old - last) < total_old * 0.95
 			if used >= last then
 				e.acc = acc + (used - last)
-			elseif total_old > 0 and (last - used) >= total_old * 0.5 then
+			elseif total_old > 0 and ((last - used) >= total_old * 0.5 or refilled) then
 				-- Reset: bucket lama habis penuh (kebiasaan beli
-				-- saat kosong), bucket baru mulai dari nol.
+				-- saat kosong) atau terisi ulang sebelum habis,
+				-- bucket baru mulai dari nol.
 				e.acc = acc + (total_old - last) + used
 			else
 				-- Penyesuaian kecil operator: acc tetap, posisi

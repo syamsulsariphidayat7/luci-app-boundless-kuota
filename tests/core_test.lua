@@ -72,6 +72,24 @@ near(core.api_used(ig3) / GB, 7, 0.001, "sesuaian: turun kecil tidak mengubah ak
 core.api_update(ig3, { benefit("IG", 10, 2, 999) })
 near(core.api_used(ig3) / GB, 8.5, 0.001, "sesuaian: kenaikan berikutnya dari posisi baru")
 
+-- Isi ulang sebelum habis (kasus live 5 Des): teramati terpakai
+-- 2,813 lalu bucket kembali penuh (terpakai 0) — penurunan di bawah
+-- separuh bucket, tapi sisa melonjak ke penuh = siklus baru: sisa
+-- hangus 7,187 dikreditkan sebagai terpakai, total = 10.
+local ig4 = core.api_seed({ benefit("IG", 10, 10, 999) }, 0)
+core.api_update(ig4, { benefit("IG", 10, 7.187, 999) })
+near(core.api_used(ig4) / GB, 2.813, 0.001, "isi-ulang: terpakai 2,813")
+core.api_update(ig4, { benefit("IG", 10, 10, 999) })
+near(core.api_used(ig4) / GB, 10, 0.001, "isi-ulang: sisa melonjak ke penuh -> siklus baru, total 10")
+core.api_update(ig4, { benefit("IG", 10, 9, 999) })
+near(core.api_used(ig4) / GB, 11, 0.001, "isi-ulang: bucket baru terpakai 1 -> total 11")
+-- Pengaman: bucket yang memang selalu nyaris penuh (sisa 99,7%)
+-- terpakainya turun ke nol BUKAN isi ulang — akumulasi tetap.
+local xcp = core.api_seed({ benefit("XCP", 3, 2.991, 999) }, 0)
+core.api_update(xcp, { benefit("XCP", 3, 2.991, 999) })
+core.api_update(xcp, { benefit("XCP", 3, 3, 999) })
+near(core.api_used(xcp) / GB, 0, 0.001, "isi-ulang: bucket nyaris penuh turun ke nol bukan reset (tetap 0, bukan 2,991)")
+
 -- ===== Migrasi state warisan 0.3.x (baseline -> acc) =====
 local legacy = {
 	offset = 0, cum = {}, txs = {},
