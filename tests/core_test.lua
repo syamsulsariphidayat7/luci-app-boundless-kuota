@@ -140,6 +140,30 @@ eq(found_ov, true, "tx: baris override bertanda, harga riil + harga katalog ters
 eq(core.purchases_by_day(st, "2026-10-21", "2026-10-23")["2026-10-22"], 28000,
 	"tx: biaya per hari ikut harga riil")
 
+-- ===== Migrasi epoch transaksi (0.4.40): WIB-epoch -> UTC sebenarnya =====
+local stm = { txs = {}, price_overrides = {} }
+local wib = 25200
+core.api_merge_tx(stm, {
+	{ timestamp = noon(2026, 10, 22) + wib, title = "Dasar", price = 30000, status = "SUCCESS", trx_code = "" },
+	{ timestamp = noon(2026, 10, 22) + wib, title = "Blok", price = 3000, status = "SUCCESS", trx_code = "C9" },
+})
+local oldkey = "t:" .. tostring(noon(2026, 10, 22) + wib) .. "|Dasar|30000"
+stm.price_overrides = { [oldkey] = 25000, ["c:GHOST"] = 1111 }
+eq(core.migrate_tx_epoch(stm), 2, "migrasi epoch: 2 transaksi digeser -7 jam")
+local pm = core.api_purchases(stm, "2026-10-21", "2026-10-23")
+eq(pm.count, 2, "migrasi epoch: purchases tetap 2 sesudah migrasi")
+eq(pm.total, 28000, "migrasi epoch: override harga ikut kunci baru (total Rp28.000)")
+local c9ts = nil
+for _, it in ipairs(pm.list) do if it.key == "c:C9" then c9ts = it.timestamp end end
+eq(c9ts, noon(2026, 10, 22), "migrasi epoch: kunci c: tetap, timestamp ikut digeser")
+eq(core.migrate_tx_epoch(stm), 0, "migrasi epoch: panggilan kedua = 0 (sekali jalan)")
+eq(stm.price_overrides["c:GHOST"], 1111,
+	"migrasi epoch: override tanpa transaksi tersimpan tetap utuh")
+eq(core.api_merge_tx(stm, {
+	{ timestamp = noon(2026, 10, 22), title = "Dasar", price = 30000, status = "SUCCESS", trx_code = "" },
+	{ timestamp = noon(2026, 10, 22), title = "Blok", price = 3000, status = "SUCCESS", trx_code = "C9" },
+}), 0, "migrasi epoch: ambil ulang versi UTC = 0 baru (tidak ganda)")
+
 -- Buku cicilan periode: pembayaran mengurangi sisa tagihan.
 st.cicilan = { { date = "2026-10-22", amount = 50000 } }
 local ct = core.cicilan_totals(st, 69000)

@@ -488,6 +488,48 @@ function M.api_merge_tx(st, fetched)
 	return added
 end
 
+-- Migrasi sekali jalan (0.4.40): timestamp transaksi XL adalah epoch
+-- berbasis WIB (jam dinding WIB dibaca sebagai UTC), sedangkan seluruh
+-- app memakai epoch UTC sebenarnya. Geser semua transaksi tersimpan
+-- -7 jam, susun ulang kunci dedupenya, dan petakan ulang override harga
+-- (kuncinya menempel pada kunci transaksi). Mengembalikan jumlah
+-- transaksi yang digeser; panggilan berikutnya mengembalikan 0.
+function M.migrate_tx_epoch(st)
+	if type(st) ~= "table" or st.tx_epoch_true then return 0 end
+	st.tx_epoch_true = true
+	if type(st.txs) ~= "table" then return 0 end
+	local overrides = type(st.price_overrides) == "table"
+		and st.price_overrides or nil
+	local new_overrides = nil
+	if overrides then
+		new_overrides = {}
+		for k, v in pairs(overrides) do new_overrides[k] = v end
+	end
+	local out, n = {}, 0
+	for oldk, tx in pairs(st.txs) do
+		if type(tx) == "table" then
+			local newk = oldk
+			if tonumber(tx.timestamp) then
+				tx.timestamp = tonumber(tx.timestamp) - 25200
+				n = n + 1
+				-- Hanya kunci "t:" yang menempel pada timestamp;
+				-- kunci "c:" (trx_code) tidak berubah bentuknya.
+				if type(oldk) == "string" and oldk:sub(1, 2) == "t:" then
+					newk = M.tx_key(tx) or oldk
+				end
+			end
+			out[newk] = tx
+			if overrides and overrides[oldk] ~= nil then
+				new_overrides[newk] = overrides[oldk]
+				if newk ~= oldk then new_overrides[oldk] = nil end
+			end
+		end
+	end
+	st.txs = out
+	if overrides then st.price_overrides = new_overrides end
+	return n
+end
+
 -- Transaksi paket (bukan isi pulsa): reload/pulsa adalah pendanaan
 -- untuk membeli paket, bukan pembelian itu sendiri — menghitungnya
 -- juga akan menggandakan biaya yang sama.

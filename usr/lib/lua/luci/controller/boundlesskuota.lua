@@ -322,6 +322,16 @@ local function api_prepare(active)
 		core.api_update(st, live)
 	end
 	if history and history.ok == true and type(history.transactions) == "table" then
+		core.migrate_tx_epoch(st)
+		if history.epoch ~= "utc" then
+			-- Backend belum menyatakan epoch UTC: timestamp XL-nya
+			-- masih epoch berbasis WIB, geser ke UTC sebenarnya.
+			for _, tx in ipairs(history.transactions) do
+				if tonumber(tx.timestamp) then
+					tx.timestamp = tonumber(tx.timestamp) - 25200
+				end
+			end
+		end
 		info.added_tx = core.api_merge_tx(st, history.transactions)
 		info.history_ok = true
 	end

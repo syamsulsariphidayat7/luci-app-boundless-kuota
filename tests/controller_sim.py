@@ -67,7 +67,7 @@ WELCOME = {"ok": True, "number": "628123456", "quotas": [
     {"name": "Quota Bonus 5G", "expired_at": 1798000000,
      "total_bytes": 100 * GB, "remaining_bytes": 100 * GB},
 ]}
-HISTORY = {"ok": True, "transactions": [
+HISTORY = {"ok": True, "epoch": "utc", "transactions": [
     {"timestamp": noon_ts(YEST), "title": "Xtra Combo Plus", "price": 35000,
      "status": "SUCCESS", "payment_status": "", "payment_method": "", "trx_code": "X1"},
     {"timestamp": noon_ts(YEST), "title": "Bonus Kuota Instagram 10GB", "price": 3000,
@@ -442,6 +442,28 @@ s = call_action("action_status")
 check(s.get("active") is None, "reset: tidak ada periode")
 check(len(s["history"]) == 0, "reset: riwayat kosong")
 check(s["can_undo"] is False, "reset: tidak bisa urungkan")
+
+
+# 16) Backend lama (timestamp epoch WIB, tanpa penanda "epoch") lalu
+# backend baru (UTC + penanda): angka pembelian identik, tidak ganda.
+HISTORY_LEGACY = {"ok": True, "transactions": [
+    dict(tx, timestamp=tx["timestamp"] + 25200) for tx in HISTORY["transactions"]
+]}
+r = call_action("action_start", {"date": YEST.isoformat(), "days": "28"})
+check(r["ok"], "epoch: periode baru sesudah reset", str(r))
+_orig_history = HISTORY
+HISTORY = HISTORY_LEGACY
+s = call_action("action_status")
+check(s["api"]["purchases_count"] == 4, "epoch: backend lama -> 4 pembelian terbaca",
+      str(s["api"].get("purchases_count")))
+check(s["api"]["purchases_total"] == 44000, "epoch: backend lama -> total Rp44.000",
+      str(s["api"].get("purchases_total")))
+HISTORY = _orig_history
+s = call_action("action_status")
+check(s["api"]["purchases_count"] == 4, "epoch: backend baru -> tetap 4 (tidak ganda)",
+      str(s["api"].get("purchases_count")))
+check(s["api"]["purchases_total"] == 44000, "epoch: backend baru -> total tetap Rp44.000",
+      str(s["api"].get("purchases_total")))
 
 print(f"HASIL SIMULASI: {passed} lulus, {failed} gagal")
 sys.exit(0 if failed == 0 else 1)
