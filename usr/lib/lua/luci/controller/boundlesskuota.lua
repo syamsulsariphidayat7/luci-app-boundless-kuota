@@ -226,6 +226,17 @@ local function delete_section(uci, name)
 	return false
 end
 
+-- Urungkan hanya berlaku 24 jam sesudah periode dibuat; sesudah itu
+-- tawarannya basi (banner "baru saja dibuat" tidak boleh menggantung
+-- berhari-hari) dan endpoint menolaknya. Tanpa cap waktu (keadaan
+-- lama) dianggap basi.
+local function undo_fresh(uci)
+	if not section_exists(uci, "lastclose") then return false end
+	local created = tonumber(uci:get(CONFIG, "lastclose", "created"))
+	if not created then return false end
+	return os.time() - created <= 86400
+end
+
 -- ---------- sumber API Sunset ----------
 
 local function api_state_path()
@@ -495,7 +506,7 @@ function action_status()
 		} or nil,
 		history = history,
 		totals = totals,
-		can_undo = section_exists(uci, "lastclose"),
+		can_undo = undo_fresh(uci),
 		health = {
 			has_active = active ~= nil,
 			api_configured = api and api.configured or false,
@@ -586,6 +597,7 @@ function action_start()
 			if v ~= nil then uci:set(CONFIG, "lastclose", k, v) end
 		end
 		uci:set(CONFIG, "lastclose", "snapshot_id", sid)
+		uci:set(CONFIG, "lastclose", "created", fmt_num(os.time()))
 
 		-- Keadaan API periode lama disimpan untuk Urungkan.
 		-- Periode baru menyemai keadaannya sendiri, TAPI koreksi
@@ -627,6 +639,12 @@ function action_undo()
 	local uci = new_cursor()
 	if not section_exists(uci, "lastclose") then
 		return write_json({ ok = false, error = "Tidak ada periode yang bisa diurungkan." }, 400)
+	end
+	if not undo_fresh(uci) then
+		delete_section(uci, "lastclose")
+		os.remove(api_state_path() .. ".lastclose")
+		uci:commit(CONFIG)
+		return write_json({ ok = false, error = "Masa urungkan sudah lewat (hanya 24 jam sesudah periode dibuat)." }, 400)
 	end
 	local sid = uci:get(CONFIG, "lastclose", "snapshot_id")
 	local p = {}

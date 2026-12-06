@@ -465,5 +465,24 @@ check(s["api"]["purchases_count"] == 4, "epoch: backend baru -> tetap 4 (tidak g
 check(s["api"]["purchases_total"] == 44000, "epoch: backend baru -> total tetap Rp44.000",
       str(s["api"].get("purchases_total")))
 
+
+# 17) Urungkan kedaluwarsa 24 jam: lastclose basi -> banner mati,
+# endpoint menolak dan membersihkan.
+r = call_action("action_start", {"date": TODAY.isoformat(), "days": "28"})
+check(r["ok"], "undo-exp: periode kedua dibuat", str(r))
+s = call_action("action_status")
+check(s["can_undo"] is True, "undo-exp: can_undo hidup 24 jam pertama",
+      str(s.get("can_undo")))
+UCI_OBJ.data["boundlesskuota"]["lastclose"]["created"] = str(
+    int(_dt.datetime.now(_dt.timezone.utc).timestamp()) - 2 * 86400)
+s = call_action("action_status")
+check(s["can_undo"] is False, "undo-exp: can_undo mati sesudah 24 jam",
+      str(s.get("can_undo")))
+r = call_action("action_undo")
+check(not r["ok"], "undo-exp: endpoint menolak urungkan basi", str(r))
+s = call_action("action_status")
+check(s["can_undo"] is False, "undo-exp: lastclose basi terhapus",
+      str(s.get("can_undo")))
+
 print(f"HASIL SIMULASI: {passed} lulus, {failed} gagal")
 sys.exit(0 if failed == 0 else 1)
