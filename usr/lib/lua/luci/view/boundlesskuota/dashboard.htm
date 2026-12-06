@@ -84,6 +84,8 @@
 .bk-wrap tr.older-row{display:none}
 .bk-wrap tr.peak-row td{background:rgba(251,191,36,.13)}
 .bk-wrap tr.peak-row td:first-child{box-shadow:inset 3px 0 0 #f59e0b}
+.bk-wrap tr.top-row td{background:rgba(34,211,238,.16);font-weight:700}
+.bk-wrap tr.top-row td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 .bk-wrap tr.detail-row td{font-size:12.5px;opacity:.85;background:rgba(127,127,127,.05)}
 .bk-wrap .pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}
 .bk-wrap .pill.run{background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.55)}
@@ -593,8 +595,11 @@ function renderDaily(){
 		return;
 	}
 	var daily = c.daily;
-	var totBytes = 0;
-	for (var i = 0; i < daily.length; i++) totBytes += daily[i].bytes;
+	var totBytes = 0, maxBytes = 0;
+	for (var i = 0; i < daily.length; i++) {
+		totBytes += daily[i].bytes;
+		if (daily[i].bytes > maxBytes) maxBytes = daily[i].bytes;
+	}
 	var avgBytes = daily.length ? totBytes / daily.length : 0;
 	var cutoff = daily.length - 7;
 	var rows = "";
@@ -603,6 +608,7 @@ function renderDaily(){
 		var isToday = d.date === state.today;
 		var rowCls = (!dailyExpanded && j < cutoff) ? "older-row" : (isToday ? "today-row" : "");
 		if (avgBytes > 0 && d.bytes > avgBytes) rowCls = (rowCls ? rowCls + " " : "") + "peak-row";
+		if (maxBytes > 0 && d.bytes >= maxBytes) rowCls = (rowCls ? rowCls + " " : "") + "top-row";
 		rows += "<tr" + (rowCls ? ' class="' + rowCls + '"' : "") + ">" +
 			"<td>" + fmtDate(d.date) + (isToday ? " (jalan)" : "") + "</td>" +
 			'<td class="r">' + gb(d.bytes, 3) + " GB</td>" +
@@ -613,7 +619,7 @@ function renderDaily(){
 	}
 	tbody.innerHTML = rows;
 	el("bkChartHint").textContent = (dailyExpanded ? ("Menampilkan semua " + daily.length + " hari.") : "Menampilkan 7 hari terakhir.") +
-		(avgBytes > 0 ? " Baris kuning: pemakaian di atas rata-rata." : "");
+		(avgBytes > 0 ? " Baris kuning: pemakaian di atas rata-rata · baris cyan: hari tertinggi." : "");
 	var tg = el("bkDailyToggle");
 	tg.style.display = daily.length > 7 ? "" : "none";
 	tg.textContent = dailyExpanded ? "Tampilkan Ringkas" : ("Lihat Semua " + daily.length + " Hari");
