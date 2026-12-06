@@ -171,7 +171,7 @@ eq(ct.paid, 50000, "cicilan: terbayar Rp50.000")
 eq(ct.sisa, 19000, "cicilan: sisa Rp19.000 dari tagihan Rp69.000")
 eq(ct.count, 1, "cicilan: 1 pembayaran tercatat")
 st.cicilan = { { date = "2026-10-22", amount = 50000 }, { date = "2026-10-23", amount = 30000 } }
-eq(core.cicilan_totals(st, 69000).sisa, 0, "cicilan: bayar melebihi tagihan -> sisa 0")
+eq(core.cicilan_totals(st, 69000).sisa, -11000, "cicilan: bayar melebihi tagihan -> sisa -11.000 (lebih bayar)")
 -- Snapshot membekukan buku cicilan + basis tagihannya.
 st.cicilan = { { date = "2026-10-22", amount = 20000 } }
 local snapc = core.period_snapshot(st, "2026-10-21", "2026-10-23", 0)

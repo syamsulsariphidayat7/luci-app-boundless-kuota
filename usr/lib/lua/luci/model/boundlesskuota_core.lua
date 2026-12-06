@@ -576,8 +576,8 @@ function M.cicilan_totals(st, base)
 	local paid = 0
 	local list = (st and type(st.cicilan) == "table") and st.cicilan or {}
 	for _, p in ipairs(list) do paid = paid + (tonumber(p.amount) or 0) end
+	-- Sisa boleh negatif: kelebihan bayar ditampilkan sebagai +.
 	local sisa = (tonumber(base) or 0) - paid
-	if sisa < 0 then sisa = 0 end
 	return { paid = paid, sisa = sisa, count = #list, list = list }
 end
 

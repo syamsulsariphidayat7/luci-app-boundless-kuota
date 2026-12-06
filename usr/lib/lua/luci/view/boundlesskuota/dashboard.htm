@@ -654,7 +654,7 @@ function renderHistory(){
 				items += "<div>" + fmtDate(p.date) + " · " + esc(p.title || "-") + " · " + rp(p.price) + (p.overridden ? ' <span title="Harga katalog XL: ' + rp(p.price_orig || 0) + '">*</span>' : "") + "</div>";
 			}
 			if (s.cicilan && s.cicilan.length) {
-				items += '<div style="margin-top:6px">Cicilan: terbayar ' + rp(s.cicilan_paid) + " dari " + rp(s.cicilan_base) + " · sisa saat ditutup " + rp(s.cicilan_sisa) + "</div>";
+				items += '<div style="margin-top:6px">Cicilan: terbayar ' + rp(s.cicilan_paid) + " dari " + rp(s.cicilan_base) + " · sisa saat ditutup " + (s.cicilan_sisa < 0 ? "+" + rp(-s.cicilan_sisa) + " (lebih bayar)" : rp(s.cicilan_sisa)) + "</div>";
 				for (var k = 0; k < s.cicilan.length; k++) {
 					items += "<div>" + fmtDate(s.cicilan[k].date) + " · pembayaran · " + rp(s.cicilan[k].amount) + "</div>";
 				}
@@ -712,6 +712,8 @@ function renderCicilan(){
 	html += '<div class="kv"><span class="k">Sudah dibayar</span><span class="v">' + rp(c.cicilan_paid) + "</span></div>";
 	if (c.cicilan_sisa > 0) {
 		html += '<div class="big" style="margin-top:8px;color:#f59e0b">' + rp(c.cicilan_sisa) + ' <small>sisa cicilan</small></div>';
+	} else if (c.cicilan_sisa < 0) {
+		html += '<div class="big" style="margin-top:8px;color:#34d399">+' + rp(-c.cicilan_sisa) + ' <small>kelebihan bayar</small></div>';
 	} else {
 		html += '<div class="kv" style="margin-top:8px"><span class="k">Sisa cicilan</span><span class="v" style="color:#34d399">Lunas</span></div>';
 	}
