@@ -219,15 +219,6 @@
 			</div>
 
 			<div class="card">
-				<h2>Pengaturan</h2>
-				<label class="f">Masa aktif periode berikutnya (hari)</label>
-				<input class="f" id="bkSetDays" type="number" min="1" max="366">
-				<div class="hint">Harga &amp; kuota otomatis dari XL. Koreksi harga per transaksi lewat tombol &#9998; di Pembelian Tercatat.</div>
-				<button class="btn" id="bkSetSave" type="button" style="width:100%;margin-top:12px">Simpan</button>
-				<div class="msg" id="bkSetMsg"></div>
-			</div>
-
-			<div class="card">
 				<h2>Versi &amp; Update</h2>
 				<div class="kv"><span class="k">Versi terpasang</span><span class="v" id="bkVerInstalled">...</span></div>
 				<div class="kv"><span class="k">Versi terbaru</span><span class="v" id="bkVerLatest">belum dicek</span></div>
@@ -518,11 +509,6 @@ function render(){
 	renderHealth();
 	// Undo
 	el("bkUndoBox").style.display = state.can_undo ? "block" : "none";
-	// Form pengaturan (hanya isi sekali per muat agar tidak menimpa editan)
-	if (!render.settingsFilled) {
-		render.settingsFilled = true;
-		el("bkSetDays").value = state.settings.days;
-	}
 	el("bkVerInstalled").textContent = state.version || "?";
 	el("bkExportBtn").href = BK_BASE + "/export";
 }
@@ -773,12 +759,6 @@ function load(){
 
 el("bkRefresh").onclick = load;
 el("bkDailyToggle").onclick = function(){ dailyExpanded = !dailyExpanded; renderDaily(); };
-el("bkSetSave").onclick = function(){
-	post("settings", { days: el("bkSetDays").value }, function(st, d){
-		if (d && d.ok) { msg("bkSetMsg", "Tersimpan. Berlaku untuk periode berikutnya.", true); render.settingsFilled = false; load(); }
-		else msg("bkSetMsg", (d && d.error) || "Gagal menyimpan.", false);
-	});
-};
 el("bkStartBtn").onclick = function(){
 	var a = state.active, c = a ? a.computed : null;
 	if (a && c) {

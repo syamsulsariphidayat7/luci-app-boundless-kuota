@@ -90,6 +90,33 @@ core.api_update(xcp, { benefit("XCP", 3, 2.991, 999) })
 core.api_update(xcp, { benefit("XCP", 3, 3, 999) })
 near(core.api_used(xcp) / GB, 0, 0.001, "isi-ulang: bucket nyaris penuh turun ke nol bukan reset (tetap 0, bukan 2,991)")
 
+-- ===== Penerus isi ulang berkunci baru (kasus live 6 Des) =====
+-- Pembelian add-on baru datang sebagai entri BARU (kedaluwarsa
+-- beda), bukan reset pada kunci yang sama. Bucket lama terakhir
+-- terlihat sisa 5,6 lalu tergantikan bucket baru sisa 9,965:
+-- akumulasi lama + sisa terakhirnya harus pindah ke penerus,
+-- kalau tidak penanda belum tercatat buta (selisih tertelan).
+local ig5 = core.api_seed({ benefit("Bonus Kuota Instagram", 10, 9.121, 111) }, 0)
+core.api_update(ig5, { benefit("Bonus Kuota Instagram", 10, 5.6, 111) })
+near(core.api_used(ig5) / GB, 3.521, 0.001, "penerus: terpakai teramati 3,521")
+core.api_update(ig5, { benefit("Bonus Kuota Instagram", 10, 9.965, 222) })
+near(core.api_used(ig5) / GB, 9.156, 0.001, "penerus: akumulasi + sisa bucket lama pindah -> 9,156")
+local purch1 = { { title = "Bonus Kuota Instagram 10GB", price = 3000 } }
+near(core.unrecorded_gap(ig5, purch1) / GB, 9.121, 0.001, "penerus: selisih belum tercatat 9,121")
+local est5 = core.unrecorded_estimate(ig5, purch1)
+ok(est5 and est5.buckets == 1 and est5.cost == 3000, "penerus: perkiraan 1 bucket Rp3.000")
+-- Varian: bucket lama hilang dulu (beku), penerus datang kemudian.
+local ig6 = core.api_seed({ benefit("Bonus Kuota Instagram", 10, 10, 111) }, 0)
+core.api_update(ig6, { benefit("Bonus Kuota Instagram", 10, 4, 111) })
+core.api_update(ig6, {})
+core.api_update(ig6, { benefit("Bonus Kuota Instagram", 10, 9, 222) })
+near(core.api_used(ig6) / GB, 11, 0.001, "penerus: bucket beku dipindah belakangan -> 11")
+-- Pengaman: bucket yang belum pernah terpakai digantikan entri
+-- baru -> sisa terakhirnya TIDAK dikreditkan.
+local ig7 = core.api_seed({ benefit("Bonus Kuota Instagram", 10, 10, 111) }, 0)
+core.api_update(ig7, { benefit("Bonus Kuota Instagram", 10, 9, 222) })
+near(core.api_used(ig7) / GB, 1, 0.001, "penerus: bucket belum terpakai -> tanpa kredit sisa")
+
 -- ===== Migrasi state warisan 0.3.x (baseline -> acc) =====
 local legacy = {
 	offset = 0, cum = {}, txs = {},

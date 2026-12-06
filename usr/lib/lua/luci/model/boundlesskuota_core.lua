@@ -114,6 +114,15 @@ local function entry_acc(e)
 	return e.acc
 end
 
+local function norm_name(s)
+	s = tostring(s or ""):lower():gsub("%s+", " ")
+	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function key_name(key)
+	return key:match("^(.*)|[^|]*$") or key
+end
+
 -- Keadaan awal periode: semua paket live jadi titik awal
 -- (pemakaian mereka sebelum periode tidak dihitung).
 function M.api_seed(live, offset)
@@ -177,6 +186,42 @@ function M.api_update(st, live)
 	for k, e in pairs(st.bmap) do
 		if not seen[k] then e.frozen = true end
 	end
+	-- Sapuan penerus isi ulang: pembelian add-on baru datang
+	-- sebagai entri BARU (kedaluwarsanya beda), jadi bucket
+	-- sebelumnya membeku dengan sisa terakhirnya — bukan reset
+	-- pada kunci yang sama. Entri beku yang penerus bernama
+	-- samanya sedang live berarti sudah tergantikan: pindahkan
+	-- akumulasinya ke penerus dan kreditkan sisa terakhirnya
+	-- sebagai terpakai (bucket lama selalu dihabiskan atau
+	-- hangus sebelum pembelian berikutnya), lalu hapus entri
+	-- lama. Tanpa ini penanda isi ulang belum tercatat buta:
+	-- target pembelian diklaim entri live sementara akumulasi
+	-- entri lama menetralkan selisihnya di kedua sisi. Sapuan
+	-- berjalan tiap ambil, jadi keadaan yang terbentuk sebelum
+	-- perbaikan ini ikut pulih sendiri.
+	local drop = {}
+	for k, e in pairs(st.bmap) do
+		if e.frozen then
+			local acc_e = entry_acc(e)
+			local used_e = tonumber(e.last_used) or 0
+			if acc_e > 0 or used_e > 0 then
+				local bn = norm_name(key_name(k))
+				if #bn >= 8 then
+					for k2, e2 in pairs(st.bmap) do
+						if seen[k2] and norm_name(key_name(k2)) == bn then
+							local add = acc_e
+							local rem = (tonumber(e.total) or 0) - used_e
+							if rem > 0 then add = add + rem end
+							e2.acc = entry_acc(e2) + add
+							drop[#drop + 1] = k
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	for _, k in ipairs(drop) do st.bmap[k] = nil end
 	return st
 end
 
@@ -250,11 +295,6 @@ function M.bucket_list(st)
 end
 
 -- ---------- target hitungan pembelian ----------
-
-local function norm_name(s)
-	s = tostring(s or ""):lower():gsub("%s+", " ")
-	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
-end
 
 -- Target terpakai menurut hitungan pembelian: untuk bucket yang
 -- punya pembelian tercatat di periode ini, total terpakainya =
