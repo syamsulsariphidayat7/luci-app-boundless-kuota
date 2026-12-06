@@ -551,7 +551,7 @@ function renderPurchases(){
 	}
 	var oldCount = 0;
 	var rows = "";
-	for (var i = 0; i < list.length; i++) {
+	for (var i = list.length - 1; i >= 0; i--) {
 		var tx = list[i];
 		var isOld = !!(tx.timestamp && cutoffTs && tx.timestamp < cutoffTs);
 		if (isOld) oldCount++;
@@ -598,7 +598,7 @@ function renderDaily(){
 	var avgBytes = daily.length ? totBytes / daily.length : 0;
 	var cutoff = daily.length - 7;
 	var rows = "";
-	for (var j = 0; j < daily.length; j++) {
+	for (var j = daily.length - 1; j >= 0; j--) {
 		var d = daily[j];
 		var isToday = d.date === state.today;
 		var rowCls = (!dailyExpanded && j < cutoff) ? "older-row" : (isToday ? "today-row" : "");
