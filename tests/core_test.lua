@@ -174,7 +174,8 @@ core.api_merge_tx(stm, {
 	{ timestamp = noon(2026, 10, 22) + wib, title = "Dasar", price = 30000, status = "SUCCESS", trx_code = "" },
 	{ timestamp = noon(2026, 10, 22) + wib, title = "Blok", price = 3000, status = "SUCCESS", trx_code = "C9" },
 })
-local oldkey = "t:" .. tostring(noon(2026, 10, 22) + wib) .. "|Dasar|30000"
+local oldkey = nil
+for k, tx in pairs(stm.txs) do if tx.title == "Dasar" then oldkey = k end end
 stm.price_overrides = { [oldkey] = 25000, ["c:GHOST"] = 1111 }
 eq(core.migrate_tx_epoch(stm), 2, "migrasi epoch: 2 transaksi digeser -7 jam")
 local pm = core.api_purchases(stm, "2026-10-21", "2026-10-23")
@@ -190,6 +191,64 @@ eq(core.api_merge_tx(stm, {
 	{ timestamp = noon(2026, 10, 22), title = "Dasar", price = 30000, status = "SUCCESS", trx_code = "" },
 	{ timestamp = noon(2026, 10, 22), title = "Blok", price = 3000, status = "SUCCESS", trx_code = "C9" },
 }), 0, "migrasi epoch: ambil ulang versi UTC = 0 baru (tidak ganda)")
+
+-- ===== Identitas transaksi tanpa judul (0.4.51) =====
+-- XL mengganti judul riwayat menjadi 'Package Purchase' secara
+-- retroaktif; kunci lama berjudul membuat tiap pembelian
+-- tersimpan dua kali. Kunci baru = timestamp|harga; migrasi
+-- meruntuhkan duplikat tersimpan dan memulihkan judul generik
+-- dari pola harga.
+eq(core.tx_key({ timestamp = 100, title = "Bonus Kuota Instagram 10GB", price = 3000 }),
+	core.tx_key({ timestamp = 100, title = "Package Purchase", price = 3000 }),
+	"identitas: kunci sama walau judul beda")
+local sti = { txs = {}, price_overrides = {} }
+local t0, t1, t2, t3 = noon(2026, 11, 21), noon(2026, 12, 5),
+	noon(2026, 12, 6), noon(2026, 12, 7)
+sti.txs["t:" .. t1 .. "|Bonus Kuota Instagram 10GB|3000"] =
+	{ timestamp = t1, title = "Bonus Kuota Instagram 10GB", price = 3000, status = "SUCCESS" }
+sti.txs["t:" .. t1 .. "|Package Purchase|3000"] =
+	{ timestamp = t1, title = "Package Purchase", price = 3000, status = "SUCCESS" }
+sti.txs["t:" .. t2 .. "|Bonus Kuota Instagram 10GB|3000"] =
+	{ timestamp = t2, title = "Bonus Kuota Instagram 10GB", price = 3000, status = "SUCCESS" }
+sti.txs["t:" .. t2 .. "|Package Purchase|3000"] =
+	{ timestamp = t2, title = "Package Purchase", price = 3000, status = "SUCCESS" }
+-- Pembelian sesudah ganti judul: hanya salinan generik.
+sti.txs["t:" .. t3 .. "|Package Purchase|3000"] =
+	{ timestamp = t3, title = "Package Purchase", price = 3000, status = "SUCCESS" }
+sti.txs["t:" .. t0 .. "|Xtra Combo Plus|35000"] =
+	{ timestamp = t0, title = "Xtra Combo Plus", price = 35000, status = "SUCCESS" }
+sti.price_overrides["t:" .. t0 .. "|Xtra Combo Plus|35000"] = 30000
+eq(core.migrate_tx_identity(sti), 2, "identitas: 2 duplikat diruntuhkan")
+local pi = core.api_purchases(sti, "2026-11-21", "2026-12-19")
+eq(pi.count, 4, "identitas: purchases kembali 4 (3 IG + 1 dasar)")
+eq(pi.total, 39000, "identitas: total riil Rp39.000 (override dasar utuh)")
+local judul_ok = true
+for _, it in ipairs(pi.list) do
+	if it.price == 3000 and it.title ~= "Bonus Kuota Instagram 10GB" then
+		judul_ok = false
+	end
+end
+ok(judul_ok, "identitas: judul generik pulih dari pola harga")
+eq(core.migrate_tx_identity(sti), 0, "identitas: panggilan kedua = 0 (sekali jalan)")
+eq(core.api_merge_tx(sti, {
+	{ timestamp = t1, title = "Package Purchase", price = 3000, status = "SUCCESS" },
+	{ timestamp = t2, title = "Package Purchase", price = 3000, status = "SUCCESS" },
+}), 0, "identitas: ambil ulang judul generik = 0 baru")
+eq(core.api_merge_tx(sti, {
+	{ timestamp = noon(2026, 12, 8), title = "Package Purchase", price = 3000, status = "SUCCESS" },
+}), 1, "identitas: pembelian generik baru masuk 1")
+local pi2 = core.api_purchases(sti, "2026-11-21", "2026-12-19")
+eq(pi2.count, 5, "identitas: purchases jadi 5")
+eq(pi2.list[#pi2.list].title, "Bonus Kuota Instagram 10GB",
+	"identitas: judul pembelian baru dipulihkan")
+-- Periode baru: hanya pola judul yang terbawa, transaksi kosong.
+local stn = { txs = {}, title_patterns = sti.title_patterns }
+eq(core.api_merge_tx(stn, {
+	{ timestamp = noon(2026, 12, 20), title = "Package Purchase", price = 3000, status = "SUCCESS" },
+}), 1, "identitas: periode baru pembelian generik masuk")
+local pn = core.api_purchases(stn, "2026-12-19", "2027-01-16")
+eq(pn.list[1].title, "Bonus Kuota Instagram 10GB",
+	"identitas: pola judul terbawa lintas periode")
 
 -- Buku cicilan periode: pembayaran mengurangi sisa tagihan.
 st.cicilan = { { date = "2026-10-22", amount = 50000 } }

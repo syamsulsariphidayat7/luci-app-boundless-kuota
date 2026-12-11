@@ -491,19 +491,69 @@ end
 -- ---------- riwayat transaksi provider ----------
 
 -- Kunci dedupe transaksi: trx_code bila ada, kalau tidak gabungan
--- timestamp|judul|harga (trx_code XL sering kosong).
+-- timestamp|harga (trx_code XL sering kosong). Judul SENGAJA tidak
+-- ikut: XL mengganti judul riwayat menjadi 'Package Purchase'
+-- secara retroaktif (kasus 11 Des) dan kunci berjudul membuat
+-- tiap pembelian tersimpan dua kali.
 function M.tx_key(tx)
 	if type(tx) ~= "table" then return nil end
 	if tx.trx_code and tx.trx_code ~= "" then return "c:" .. tx.trx_code end
-	if tx.timestamp and tx.title then
-		return "t:" .. tostring(tx.timestamp) .. "|" .. tostring(tx.title)
-			.. "|" .. tostring(tx.price or "")
+	if tx.timestamp and tx.price ~= nil then
+		return "p:" .. tostring(tx.timestamp) .. "|" .. tostring(tx.price)
 	end
 	return nil
 end
 
 function M.tx_is_success(tx)
 	return type(tx) == "table" and tx.status == "SUCCESS"
+end
+
+-- Judul generik placeholder operator: bukan nama paket.
+local function tx_title_generic(title)
+	return norm_name(title) == "package purchase"
+end
+
+-- Judul deskriptif dominan di antara transaksi SUCCESS berharga
+-- sama yang sudah tersimpan — pola pembelian pengguna (mis.
+-- add-on IG Rp3.000). Dipakai memulihkan judul generik dari
+-- operator supaya pencocokan bucket dan tampilan tetap bermakna.
+local function dominant_title(st, price)
+	local counts, best, best_n = {}, nil, 0
+	for _, tx in pairs(st.txs or {}) do
+		if M.tx_is_success(tx) and tonumber(tx.price) == tonumber(price)
+			and not tx_title_generic(tx.title) and (tx.title or "") ~= "" then
+			counts[tx.title] = (counts[tx.title] or 0) + 1
+			if counts[tx.title] > best_n then
+				best, best_n = tx.title, counts[tx.title]
+			end
+		end
+	end
+	return best
+end
+
+-- Catat pola judul per harga ke keadaan. Pola ini dipertahankan
+-- lintas periode (seperti override harga) karena transaksi
+-- tersimpan sendiri dibuang saat periode baru dimulai, sedangkan
+-- judul riwayat dari operator kini generik semua.
+local function learn_title_patterns(st)
+	st.title_patterns = type(st.title_patterns) == "table"
+		and st.title_patterns or {}
+	local by_price = {}
+	for _, tx in pairs(st.txs or {}) do
+		if M.tx_is_success(tx) and tx.price ~= nil
+			and not tx_title_generic(tx.title) and (tx.title or "") ~= "" then
+			local pk = tostring(tx.price)
+			by_price[pk] = by_price[pk] or {}
+			by_price[pk][tx.title] = (by_price[pk][tx.title] or 0) + 1
+		end
+	end
+	for pk, counts in pairs(by_price) do
+		local best, best_n = nil, 0
+		for t, n in pairs(counts) do
+			if n > best_n then best, best_n = t, n end
+		end
+		if best then st.title_patterns[pk] = best end
+	end
 end
 
 -- Gabungkan transaksi hasil ambil terbaru ke akumulasi keadaan.
@@ -514,9 +564,16 @@ function M.api_merge_tx(st, fetched)
 	for _, tx in ipairs(fetched or {}) do
 		local k = M.tx_key(tx)
 		if k and not st.txs[k] then
+			local title = tx.title or ""
+			if tx_title_generic(title) then
+				title = dominant_title(st, tx.price)
+					or (type(st.title_patterns) == "table"
+						and st.title_patterns[tostring(tx.price)])
+					or title
+			end
 			st.txs[k] = {
 				timestamp = tonumber(tx.timestamp),
-				title = tx.title or "",
+				title = title,
 				price = tonumber(tx.price),
 				status = tx.status or "",
 				payment_status = tx.payment_status or "",
@@ -525,7 +582,64 @@ function M.api_merge_tx(st, fetched)
 			added = added + 1
 		end
 	end
+	learn_title_patterns(st)
 	return added
+end
+
+-- Migrasi sekali jalan (0.4.51): kunci dedupe tidak lagi memakai
+-- judul. Susun ulang semua kunci dari timestamp|harga, runtuhkan
+-- duplikat yang sudah terlanjur tersimpan akibat ganti judul
+-- operator (utamakan status SUCCESS, lalu judul deskriptif),
+-- petakan ulang override harga, catat pola judul, dan pulihkan
+-- judul generik yang tidak punya kembaran deskriptif.
+-- Mengembalikan jumlah duplikat yang dibuang. Harus berjalan
+-- SESUDAH migrate_tx_epoch (kunci memuat timestamp).
+function M.migrate_tx_identity(st)
+	if type(st) ~= "table" or st.tx_identity_v2 then return 0 end
+	st.tx_identity_v2 = true
+	if type(st.txs) ~= "table" then return 0 end
+	local overrides = type(st.price_overrides) == "table"
+		and st.price_overrides or nil
+	local new_overrides = nil
+	if overrides then
+		new_overrides = {}
+		for k, v in pairs(overrides) do new_overrides[k] = v end
+	end
+	local function better(a, b)
+		local sa, sb = M.tx_is_success(a), M.tx_is_success(b)
+		if sa ~= sb then return sa end
+		local ga, gb = tx_title_generic(a.title), tx_title_generic(b.title)
+		if ga ~= gb then return not ga end
+		return false
+	end
+	local out, removed = {}, 0
+	for oldk, tx in pairs(st.txs) do
+		if type(tx) == "table" then
+			local newk = M.tx_key(tx) or oldk
+			local cur = out[newk]
+			if not cur then
+				out[newk] = tx
+			else
+				removed = removed + 1
+				if better(tx, cur) then out[newk] = tx end
+			end
+			if overrides and overrides[oldk] ~= nil then
+				new_overrides[newk] = overrides[oldk]
+				if newk ~= oldk then new_overrides[oldk] = nil end
+			end
+		end
+	end
+	st.txs = out
+	if overrides then st.price_overrides = new_overrides end
+	learn_title_patterns(st)
+	for _, tx in pairs(st.txs) do
+		if tx_title_generic(tx.title) then
+			local t = dominant_title(st, tx.price)
+				or (st.title_patterns or {})[tostring(tx.price)]
+			if t then tx.title = t end
+		end
+	end
+	return removed
 end
 
 -- Migrasi sekali jalan (0.4.40): timestamp transaksi XL adalah epoch
@@ -552,9 +666,9 @@ function M.migrate_tx_epoch(st)
 			if tonumber(tx.timestamp) then
 				tx.timestamp = tonumber(tx.timestamp) - 25200
 				n = n + 1
-				-- Hanya kunci "t:" yang menempel pada timestamp;
-				-- kunci "c:" (trx_code) tidak berubah bentuknya.
-				if type(oldk) == "string" and oldk:sub(1, 2) == "t:" then
+				-- Kunci selain "c:" (trx_code) memuat timestamp,
+				-- jadi ikut disusun ulang sesudah digeser.
+				if type(oldk) == "string" and oldk:sub(1, 2) ~= "c:" then
 					newk = M.tx_key(tx) or oldk
 				end
 			end

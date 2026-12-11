@@ -334,6 +334,7 @@ local function api_prepare(active)
 	end
 	if history and history.ok == true and type(history.transactions) == "table" then
 		core.migrate_tx_epoch(st)
+		core.migrate_tx_identity(st)
 		if history.epoch ~= "utc" then
 			-- Backend belum menyatakan epoch UTC: timestamp XL-nya
 			-- masih epoch berbasis WIB, geser ke UTC sebenarnya.
@@ -612,12 +613,20 @@ function action_start()
 			if f then f:write(st_raw) f:close() end
 			os.remove(api_path)
 		end
+		local carry = { period_start = date }
 		if st and type(st.price_overrides) == "table"
 			and next(st.price_overrides) ~= nil then
-			save_json_file(api_path, {
-				period_start = date,
-				price_overrides = st.price_overrides,
-			})
+			carry.price_overrides = st.price_overrides
+		end
+		-- Pola judul per harga juga dipertahankan: judul riwayat
+		-- dari operator kini generik ('Package Purchase'), pola
+		-- inilah yang memulihkannya di periode baru.
+		if st and type(st.title_patterns) == "table"
+			and next(st.title_patterns) ~= nil then
+			carry.title_patterns = st.title_patterns
+		end
+		if carry.price_overrides or carry.title_patterns then
+			save_json_file(api_path, carry)
 		end
 	else
 		-- Periode pertama: berkas keadaan sisa (dari reset/impor
