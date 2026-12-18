@@ -160,7 +160,6 @@
 		<div class="bk-svcrow">
 			<button class="btn svc-off" id="bkSvcBtn" type="button">Nonaktifkan</button>
 			<span class="bk-svcpill" id="bkSvcPill"><span class="bk-dot"></span><span id="bkSvcLabel">Service &mdash;</span></span>
-			<span class="bk-svcpill" id="bkNetPill"><span class="bk-dot"></span>Internet <b id="bkNetLabel">&mdash;</b></span>
 		</div>
 		<div class="hint" style="margin:10px 0 0">Status: <b id="bkSvcState">&mdash;</b></div>
 	</div>
@@ -416,7 +415,6 @@ function render(){
 	var a = state.active, c = a ? a.computed : null, h = state.health || {};
 	var api = state.api || {};
 
-	setNet(h.api_active && !h.api_stale ? true : (h.api_configured ? false : null));
 	el("bkUpdated").textContent = api.last_fetch
 		? ((h.api_stale ? "Data terakhir: " : "Data diambil: ") + fmtDateTime(api.last_fetch) + " WIB")
 		: "";
@@ -773,15 +771,7 @@ function renderHealth(){
 	body.innerHTML = html;
 }
 
-/* Kartu SERVICE (saklar on/off, pola hg680pcls). Pill Internet dari
-   hasil panggilan status yang sudah terjadi — tanpa polling. */
-function setNet(online){
-	var pill = el("bkNetPill"); if (!pill) return;
-	pill.classList.remove("on", "off");
-	if (online === true) { pill.classList.add("on"); el("bkNetLabel").textContent = "ONLINE"; }
-	else if (online === false) { pill.classList.add("off"); el("bkNetLabel").textContent = "OFFLINE"; }
-	else el("bkNetLabel").textContent = "\u2014";
-}
+/* Kartu SERVICE (saklar on/off, pola hg680pcls). */
 function renderService(enabled){
 	serviceEnabled = !!enabled;
 	var btn = el("bkSvcBtn"), pill = el("bkSvcPill");
@@ -796,7 +786,6 @@ function renderService(enabled){
 	el("bkSvcState").textContent = enabled
 		? "sedang berjalan"
 		: "sedang berhenti, tidak memanggil API";
-	if (!enabled) setNet(null);
 	["bkGrid", "bkFoot", "bkBanner", "bkGapBanner", "bkStartBtn", "bkRefresh", "bkUpdated"].forEach(function(id){
 		var n = el(id); if (n) n.style.display = enabled ? "" : "none";
 	});

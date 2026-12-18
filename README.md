@@ -100,6 +100,8 @@ sh /root/luci-app-boundless-kuota-uninstall.sh purge  # config ikut dihapus
 
 ## Saklar SERVICE
 
+0.4.53: pill status Internet dihapus dari kartu SERVICE.
+
 Kartu **SERVICE** (pola HG680PCLS) di atas dashboard: saklar on/off
 tersimpan di UCI `boundlesskuota.settings.enabled` (default aktif).
 Nonaktif: halaman hanya menampilkan kartu SERVICE, endpoint `status`
