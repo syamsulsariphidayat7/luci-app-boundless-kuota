@@ -14,6 +14,7 @@ module("luci.controller.boundlesskuota", package.seeall)
 --   POST import   -> pulihkan cadangan JSON
 --   POST reset    -> hapus semua data app (pengaturan dipertahankan)
 --   GET  version / check, POST update, GET updatelog (Versi & Update)
+--   POST service    -> saklar on/off (UCI settings.enabled)
 -- Perhitungan murni ada di luci.model.boundlesskuota_core.
 --
 -- Sejak 0.4.0 satu-satunya sumber adalah API Sunset (backend yang
@@ -33,6 +34,8 @@ function index()
 		template("boundlesskuota/dashboard"), "Monitoring Kuota", 93)
 	entry({"admin", "services", "boundlesskuota", "status"},
 		call("action_status")).leaf = true
+	entry({"admin", "services", "boundlesskuota", "service"},
+		post("action_service")).leaf = true
 	entry({"admin", "services", "boundlesskuota", "start"},
 		post("action_start")).leaf = true
 	entry({"admin", "services", "boundlesskuota", "undo"},
@@ -73,12 +76,12 @@ local UPDATE_RC     = "/tmp/boundlesskuota-update.rc"
 local UPDATE_PID    = "/tmp/boundlesskuota-update.pid"
 local UPDATE_SCRIPT = "/tmp/boundlesskuota-online-install.sh"
 
-local SETTINGS_KEYS = { "days" }
+local SETTINGS_KEYS = { "days", "enabled" }
 local PERIOD_KEYS   = { "start", "days" }
 local SNAPSHOT_KEYS = { "start", "end_date", "duration_days", "used_bytes",
 	"paid", "purchases_count", "purchases" }
 
-local DEFAULTS = { days = "28" }
+local DEFAULTS = { days = "28", enabled = "1" }
 
 -- ---------- util umum (pola luci-app-boundless-tools) ----------
 
@@ -201,6 +204,21 @@ local function get_settings(uci)
 		s[k] = uci:get(CONFIG, "settings", k) or DEFAULTS[k]
 	end
 	return s
+end
+
+-- Saklar SERVICE (pola kartu SERVICE hg680pcls): UCI
+-- boundlesskuota.settings.enabled; belum ada = aktif (instalasi lama
+-- tidak berubah). Nonaktif: status tidak memanggil API Sunset dan
+-- semua endpoint data/aksi menolak.
+local function service_enabled(uci)
+	return (uci or new_cursor()):get(CONFIG, "settings", "enabled") ~= "0"
+end
+
+local function require_enabled(uci)
+	if service_enabled(uci) then return true end
+	write_json({ ok = false, disabled = true,
+		error = "Service Monitoring Kuota sedang nonaktif." }, 403)
+	return false
 end
 
 local function period_from_section(uci, name)
@@ -426,6 +444,15 @@ end
 function action_status()
 	local uci = new_cursor()
 	local settings = get_settings(uci)
+	if not service_enabled(uci) then
+		return write_json({
+			ok = true,
+			enabled = false,
+			version = installed_version(),
+			today = today_str(),
+			settings = settings,
+		})
+	end
 	local active = period_from_section(uci, "active")
 	local today = today_str()
 
@@ -498,6 +525,7 @@ function action_status()
 
 	write_json({
 		ok = true,
+		enabled = true,
 		version = installed_version(),
 		today = today,
 		settings = settings,
@@ -519,10 +547,26 @@ function action_status()
 	})
 end
 
+-- POST /service { action = "on"|"off" } — saklar SERVICE, langsung
+-- berlaku dan persisten di UCI (tetap mati sesudah reboot).
+function action_service()
+	if not require_post() then return end
+	local act = luci.http.formvalue("action")
+	if act ~= "on" and act ~= "off" then
+		return write_json({ ok = false, error = "action harus on/off" }, 400)
+	end
+	local uci = new_cursor()
+	get_settings(uci)
+	uci:set(CONFIG, "settings", "enabled", act == "on" and "1" or "0")
+	uci:commit(CONFIG)
+	write_json({ ok = true, enabled = act == "on" })
+end
+
 -- ---------- aksi periode ----------
 
 function action_start()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local date = luci.http.formvalue("date") or ""
 	local days_in = tonumber(luci.http.formvalue("days"))
 	if days_in ~= nil then
@@ -645,6 +689,7 @@ end
 
 function action_undo()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local uci = new_cursor()
 	if not section_exists(uci, "lastclose") then
 		return write_json({ ok = false, error = "Tidak ada periode yang bisa diurungkan." }, 400)
@@ -703,6 +748,7 @@ end
 -- tersendiri per periode (action_cicilan_add / _del).
 function action_txprice()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local key = luci.http.formvalue("key")
 	local price_txt = luci.http.formvalue("price")
 	local st = load_json_file(api_state_path())
@@ -730,6 +776,7 @@ end
 -- di keadaan API periode ini; tidak terbawa ke periode berikut.
 function action_cicilan_add()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local amount = tonumber(luci.http.formvalue("amount") or "")
 	if not amount or amount < 1 or amount > 100000000
 		or amount ~= math.floor(amount) then
@@ -747,6 +794,7 @@ end
 
 function action_cicilan_del()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local idx = tonumber(luci.http.formvalue("index") or "")
 	local st = load_json_file(api_state_path())
 	if not st or type(st.cicilan) ~= "table" or not idx
@@ -760,6 +808,7 @@ end
 
 function action_settings()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local days = tonumber(luci.http.formvalue("days"))
 	if not days or days < 1 or days > 366 or days ~= math.floor(days) then
 		return write_json({ ok = false, error = "Masa aktif tidak sah (1-366 hari)." }, 400)
@@ -784,6 +833,7 @@ local function section_map(uci, name, keys)
 end
 
 function action_export()
+	if not require_enabled() then return end
 	local uci = new_cursor()
 	local snaps = {}
 	uci:foreach(CONFIG, "snapshot", function(s)
@@ -811,6 +861,7 @@ end
 
 function action_import()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local raw = luci.http.formvalue("data") or ""
 	local data = luci.jsonc.parse(raw)
 	if type(data) ~= "table" or data.app ~= "boundless-kuota" then
@@ -868,6 +919,7 @@ end
 -- cadangan urungkan + keadaan API. Pengaturan dipertahankan.
 function action_reset()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	local uci = new_cursor()
 	local doomed = {}
 	uci:foreach(CONFIG, "snapshot", function(s) doomed[#doomed + 1] = s[".name"] end)
@@ -887,6 +939,7 @@ function action_version()
 end
 
 function action_check()
+	if not require_enabled() then return end
 	local installed = installed_version()
 	local tag = latest_tag()
 	if not tag then
@@ -905,6 +958,7 @@ end
 
 function action_update()
 	if not require_post() then return end
+	if not require_enabled() then return end
 	if update_running() then
 		return write_json({ ok = false, error = "Update sedang berjalan. Tunggu sampai selesai." }, 409)
 	end

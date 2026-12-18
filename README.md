@@ -98,6 +98,13 @@ sh /root/luci-app-boundless-kuota-uninstall.sh        # config dipertahankan
 sh /root/luci-app-boundless-kuota-uninstall.sh purge  # config ikut dihapus
 ```
 
+## Saklar SERVICE
+
+Kartu **SERVICE** (pola HG680PCLS) di atas dashboard: saklar on/off
+tersimpan di UCI `boundlesskuota.settings.enabled` (default aktif).
+Nonaktif: halaman hanya menampilkan kartu SERVICE, endpoint `status`
+tidak memanggil API Sunset, dan semua endpoint data/aksi menolak.
+
 ## Uji
 
 Inti perhitungan adalah Lua murni (`boundlesskuota_core.lua`);

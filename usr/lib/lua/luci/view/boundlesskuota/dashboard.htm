@@ -98,6 +98,19 @@
 .bk-wrap .status-warn{color:var(--amber);font-weight:700}
 .bk-wrap label.f{display:block;font-size:12.5px;opacity:.72;margin:10px 0 4px}
 .bk-wrap select.f,.bk-wrap input.f,.bk-wrap textarea.f{width:100%;max-width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit;font-size:13.5px}
+.bk-wrap .bk-section{font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;opacity:.65;margin:0 0 8px}
+.bk-wrap .bk-section span{font-weight:600;letter-spacing:.5px;text-transform:none;opacity:.75}
+.bk-wrap .bk-svcrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bk-wrap .bk-svcrow .btn{min-width:150px}
+.bk-wrap .btn.svc-on{background:#15803d;color:#fff !important}
+.bk-wrap .btn.svc-on:hover{background:#166534}
+.bk-wrap .btn.svc-off{background:transparent;color:#d43a3a !important;border:1px solid rgba(212,58,58,.55)}
+.bk-wrap .bk-svcpill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(127,127,127,.4);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;white-space:nowrap}
+.bk-wrap .bk-svcpill .bk-dot{width:9px;height:9px;border-radius:50%;background:#9aa7b4;flex:none}
+.bk-wrap .bk-svcpill.on{border-color:rgba(34,197,94,.55)}
+.bk-wrap .bk-svcpill.on .bk-dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.8)}
+.bk-wrap .bk-svcpill.off{border-color:rgba(239,68,68,.55)}
+.bk-wrap .bk-svcpill.off .bk-dot{background:#ef4444}
 .bk-wrap .foot{font-size:12px;opacity:.6;margin-top:4px}
 .bk-wrap .modal-bg{display:none;position:fixed;inset:0;background:rgba(2,6,12,.66);z-index:1200;align-items:flex-start;justify-content:center;padding:40px 14px}
 .bk-wrap .modal-bg.open{display:flex}
@@ -123,6 +136,8 @@
 .bk-wrap .btn.alt{background:rgba(255,255,255,.08);color:#ececf1 !important;border-color:rgba(255,255,255,.35)}
 .bk-wrap .btn.danger{color:#ff7b72 !important;border-color:rgba(255,123,114,.55)}
 .bk-wrap pre.bk-log{background:rgba(255,255,255,.08)}
+.bk-wrap .bk-svcpill{background:rgba(9,9,13,.55)}
+.bk-wrap .btn.svc-off{color:#f87171 !important;border-color:rgba(248,113,113,.55)}
 <% end %>
 </style>
 
@@ -139,7 +154,18 @@
 	<div class="banner" id="bkBanner"></div>
 	<div class="banner" id="bkGapBanner"></div>
 
-	<div class="grid">
+	<div class="bk-section">Sistem <span>langsung berlaku</span></div>
+	<div class="card" id="bkSvcCard">
+		<h2>Service</h2>
+		<div class="bk-svcrow">
+			<button class="btn svc-off" id="bkSvcBtn" type="button">Nonaktifkan</button>
+			<span class="bk-svcpill" id="bkSvcPill"><span class="bk-dot"></span><span id="bkSvcLabel">Service &mdash;</span></span>
+			<span class="bk-svcpill" id="bkNetPill"><span class="bk-dot"></span>Internet <b id="bkNetLabel">&mdash;</b></span>
+		</div>
+		<div class="hint" style="margin:10px 0 0">Status: <b id="bkSvcState">&mdash;</b></div>
+	</div>
+
+	<div class="grid" id="bkGrid">
 		<div>
 			<div class="card">
 				<h2>Periode Berjalan</h2>
@@ -261,6 +287,7 @@ var BK_BASE = "<%=url('admin/services/boundlesskuota')%>";
 var GB = 1073741824;
 var MONTHS = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
 var state = null;
+var serviceEnabled = true;
 var dailyExpanded = false;
 var purchExpanded = false;
 var histOpen = {};
@@ -389,6 +416,7 @@ function render(){
 	var a = state.active, c = a ? a.computed : null, h = state.health || {};
 	var api = state.api || {};
 
+	setNet(h.api_active && !h.api_stale ? true : (h.api_configured ? false : null));
 	el("bkUpdated").textContent = api.last_fetch
 		? ((h.api_stale ? "Data terakhir: " : "Data diambil: ") + fmtDateTime(api.last_fetch) + " WIB")
 		: "";
@@ -745,6 +773,48 @@ function renderHealth(){
 	body.innerHTML = html;
 }
 
+/* Kartu SERVICE (saklar on/off, pola hg680pcls). Pill Internet dari
+   hasil panggilan status yang sudah terjadi — tanpa polling. */
+function setNet(online){
+	var pill = el("bkNetPill"); if (!pill) return;
+	pill.classList.remove("on", "off");
+	if (online === true) { pill.classList.add("on"); el("bkNetLabel").textContent = "ONLINE"; }
+	else if (online === false) { pill.classList.add("off"); el("bkNetLabel").textContent = "OFFLINE"; }
+	else el("bkNetLabel").textContent = "\u2014";
+}
+function renderService(enabled){
+	serviceEnabled = !!enabled;
+	var btn = el("bkSvcBtn"), pill = el("bkSvcPill");
+	btn.textContent = enabled ? "Nonaktifkan" : "Aktifkan";
+	btn.className = "btn " + (enabled ? "svc-off" : "svc-on");
+	btn.title = enabled
+		? "Matikan service: halaman berhenti memanggil API Sunset"
+		: "Nyalakan service sekarang (tersimpan, berlaku juga sesudah reboot)";
+	pill.classList.remove("on", "off");
+	pill.classList.add(enabled ? "on" : "off");
+	el("bkSvcLabel").textContent = enabled ? "Service aktif" : "Service nonaktif";
+	el("bkSvcState").textContent = enabled
+		? "sedang berjalan"
+		: "sedang berhenti, tidak memanggil API";
+	if (!enabled) setNet(null);
+	["bkGrid", "bkFoot", "bkBanner", "bkGapBanner", "bkStartBtn", "bkRefresh", "bkUpdated"].forEach(function(id){
+		var n = el(id); if (n) n.style.display = enabled ? "" : "none";
+	});
+}
+el("bkSvcBtn").onclick = function(){
+	var btn = this; btn.disabled = true;
+	post("service", { action: serviceEnabled ? "off" : "on" }, function(st, d){
+		btn.disabled = false;
+		if (d && d.ok) {
+			if (d.enabled) { location.reload(); return; }
+			state = null;
+			renderService(false);
+		} else {
+			alert((d && d.error) || "Gagal mengubah status service.");
+		}
+	});
+};
+
 function load(){
 	var btn = el("bkRefresh"), bar = el("bkLoadBar");
 	if (bar) bar.className = "loadbar on";
@@ -752,7 +822,8 @@ function load(){
 	get("status", function(st, d){
 		if (bar) bar.className = "loadbar";
 		if (btn) { btn.disabled = false; btn.textContent = "Muat Ulang"; }
-		if (d && d.ok) { state = d; render(); }
+		if (d && d.ok && d.enabled === false) { state = null; renderService(false); }
+		else if (d && d.ok) { state = d; renderService(true); render(); }
 		else el("bkPeriodBody").innerHTML = '<div class="hint">Gagal memuat status dari STB.</div>';
 	});
 }
